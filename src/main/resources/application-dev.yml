@@ -1,0 +1,38 @@
+# ============================================================
+# 开发环境配置（application-dev.yml），由 application.yml 的
+# spring.profiles.active=dev 激活；本地开发默认使用本配置
+# ============================================================
+spring:
+  datasource:
+    # MySQL 8.x 驱动
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 连接串参数说明：
+    #   createDatabaseIfNotExist=true  数据库 xsg 不存在时自动创建（便于首次部署）
+    #   useUnicode/characterEncoding   统一使用 UTF-8，避免中文乱码
+    #   serverTimezone=Asia/Shanghai   显式指定时区，避免 CST 时区歧义导致连接失败
+    #   useSSL=false                   本地开发关闭 SSL，消除证书告警
+    #   allowPublicKeyRetrieval=true   允许客户端向服务端请求 RSA 公钥，解决 caching_sha2_password 认证握手问题
+    url: jdbc:mysql://localhost:3306/xsg?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    # 本地开发库明文密码，勿用于生产
+    password: 123456
+
+# ============================ 日志配置 ============================
+logging:
+  file:
+    # 日志文件输出路径（相对 jar 运行目录），同时控制台仍有输出
+    name: ./logs/xsg-server.log
+
+# ============================ 平台自定义配置（xsg 前缀） ============================
+xsg:
+  # 上传文件存储根目录（附件、图片等），相对 jar 运行目录
+  upload-dir: ./uploads
+  backup:
+    # 数据库备份文件存放目录
+    dir: ./backups
+    # 本机 mysqldump 路径; Linux 环境改为 mysqldump 即可
+    mysqldump: "C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe"
+    # 每日全量备份 cron（Spring 六字段：秒 分 时 日 月 周），每天凌晨 03:20 触发
+    daily-cron: "0 20 3 * * ?"
+    # 每月全量备份 cron（六字段：秒 分 时 日 月 周），每月 1 号凌晨 03:40 触发
+    monthly-cron: "0 40 3 1 * ?"

@@ -1,0 +1,242 @@
+package com.nhyz.xsg.service.business.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.entity.dto.AuditDTO;
+import com.nhyz.xsg.entity.dto.SubmissionSaveDTO;
+import com.nhyz.xsg.entity.po.ColCampaign;
+import com.nhyz.xsg.entity.po.ColSubmission;
+import com.nhyz.xsg.entity.po.ColSubmissionFile;
+import com.nhyz.xsg.entity.po.LibMaterial;
+import com.nhyz.xsg.mapper.ColCampaignMapper;
+import com.nhyz.xsg.mapper.ColSubmissionFileMapper;
+import com.nhyz.xsg.mapper.ColSubmissionMapper;
+import com.nhyz.xsg.mapper.LibMaterialMapper;
+import com.nhyz.xsg.service.business.ColSubmissionService;
+import com.nhyz.xsg.entity.vo.DonorVO;
+import com.nhyz.xsg.entity.vo.SubmissionDetailVO;
+import com.nhyz.xsg.entity.vo.SubmissionVO;
+import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.mapper.SysFileMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 征集投稿服务实现
+ * <p>公众投稿进入 PENDING 待审; 后台审核通过后自动把投稿内容(取首个附件)写入
+ * lib_material 资料库, 分类由投稿类型映射; donorList 按捐赠人姓名分组做鸣谢公示</p>
+ */
+@Service
+@RequiredArgsConstructor
+public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, ColSubmission>
+        implements ColSubmissionService {
+
+    /** 投稿类型 → 资料库分类 */
+    private static final Map<String, String> CATEGORY_MAP = Map.of(
+            "IMAGE", "图片",
+            "VIDEO", "视频",
+            "TEXT", "文档",
+            "OBJECT", "实物",
+            "OTHER", "文档");
+
+    private final ColCampaignMapper campaignMapper;
+    private final ColSubmissionFileMapper submissionFileMapper;
+    private final SysFileMapper sysFileMapper;
+    private final LibMaterialMapper libMaterialMapper;
+
+    @Override
+    public Page<SubmissionVO> pageQuery(long current, long size, Long campaignId, String status, String materialType) {
+        Page<ColSubmission> page = page(new Page<>(current, size), new LambdaQueryWrapper<ColSubmission>()
+                .eq(campaignId != null, ColSubmission::getCampaignId, campaignId)
+                .eq(StringUtils.hasText(status), ColSubmission::getStatus, status)
+                .eq(StringUtils.hasText(materialType), ColSubmission::getMaterialType, materialType)
+                .orderByDesc(ColSubmission::getId));
+        List<ColSubmission> records = page.getRecords();
+
+        // 批量取活动标题, 避免逐条查询
+        List<Long> campaignIds = records.stream().map(ColSubmission::getCampaignId).distinct().toList();
+        Map<Long, ColCampaign> campaignMap = campaignIds.isEmpty() ? Map.of()
+                : campaignMapper.selectBatchIds(campaignIds).stream()
+                        .collect(Collectors.toMap(ColCampaign::getId, Function.identity()));
+
+        // 按投稿分组统计附件数, 一次 SQL 完成
+        List<Long> submissionIds = records.stream().map(ColSubmission::getId).toList();
+        Map<Long, Long> fileCountMap = submissionIds.isEmpty() ? Map.of()
+                : submissionFileMapper.selectMaps(new QueryWrapper<ColSubmissionFile>()
+                        .select("submission_id AS submissionId", "COUNT(*) AS cnt")
+                        .in("submission_id", submissionIds)
+                        .groupBy("submission_id"))
+                        .stream().collect(Collectors.toMap(
+                                m -> ((Number) m.get("submissionId")).longValue(),
+                                m -> ((Number) m.get("cnt")).longValue()));
+
+        Page<SubmissionVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(records.stream().map(s -> {
+            SubmissionVO vo = new SubmissionVO();
+            BeanUtils.copyProperties(s, vo);
+            ColCampaign campaign = campaignMap.get(s.getCampaignId());
+            vo.setCampaignTitle(campaign != null ? campaign.getTitle() : null);
+            vo.setFileCount(fileCountMap.getOrDefault(s.getId(), 0L));
+            return vo;
+        }).toList());
+        return voPage;
+    }
+
+    @Override
+    public SubmissionDetailVO detail(Long id) {
+        ColSubmission submission = getById(id);
+        if (submission == null) {
+            throw new BizException("投稿不存在");
+        }
+        SubmissionDetailVO vo = new SubmissionDetailVO();
+        BeanUtils.copyProperties(submission, vo);
+        ColCampaign campaign = campaignMapper.selectById(submission.getCampaignId());
+        vo.setCampaignTitle(campaign != null ? campaign.getTitle() : null);
+
+        List<ColSubmissionFile> links = submissionFileMapper.selectList(
+                new LambdaQueryWrapper<ColSubmissionFile>().eq(ColSubmissionFile::getSubmissionId, id));
+        vo.setFileCount((long) links.size());
+        if (!links.isEmpty()) {
+            List<Long> fileIds = links.stream().map(ColSubmissionFile::getFileId).toList();
+            Map<Long, SysFile> fileMap = sysFileMapper.selectBatchIds(fileIds).stream()
+                    .collect(Collectors.toMap(SysFile::getId, Function.identity()));
+            vo.setFiles(links.stream().map(link -> {
+                SubmissionDetailVO.FileItem item = new SubmissionDetailVO.FileItem();
+                item.setFileId(link.getFileId());
+                SysFile sysFile = fileMap.get(link.getFileId());
+                if (sysFile != null) {
+                    item.setFileName(sysFile.getOriginalName());
+                    item.setFileUrl(sysFile.getFileUrl());
+                }
+                return item;
+            }).toList());
+        } else {
+            vo.setFiles(List.of());
+        }
+        return vo;
+    }
+
+    @Override
+    @Transactional
+    public void submit(SubmissionSaveDTO dto) {
+        ColCampaign campaign = campaignMapper.selectById(dto.getCampaignId());
+        if (campaign == null) {
+            throw new BizException("征集活动不存在");
+        }
+        if (!ColCampaign.STATUS_PUBLISHED.equals(campaign.getStatus())) {
+            throw new BizException("该活动不在征集中, 无法投稿");
+        }
+        if (dto.getMaterialType() != null && !CATEGORY_MAP.containsKey(dto.getMaterialType())) {
+            throw new BizException("非法资料类型: " + dto.getMaterialType());
+        }
+
+        ColSubmission submission = new ColSubmission();
+        submission.setCampaignId(dto.getCampaignId());
+        // 匿名投稿未留姓名时统一显示"匿名"
+        boolean anonymous = dto.getIsAnonymous() != null && dto.getIsAnonymous() == 1;
+        submission.setIsAnonymous(anonymous ? 1 : 0);
+        String name = dto.getContributorName();
+        submission.setContributorName(anonymous && !StringUtils.hasText(name) ? "匿名" : name);
+        submission.setContact(dto.getContact());
+        submission.setMaterialType(dto.getMaterialType());
+        submission.setTitle(dto.getTitle());
+        submission.setDescription(dto.getDescription());
+        submission.setEra(dto.getEra());
+        submission.setStatus(ColSubmission.STATUS_PENDING);
+        save(submission);
+
+        // 附件关联: 已上传的文件ID逐个建立投稿-文件关联
+        if (dto.getFileIds() != null && !dto.getFileIds().isEmpty()) {
+            for (Long fileId : dto.getFileIds()) {
+                ColSubmissionFile link = new ColSubmissionFile();
+                link.setSubmissionId(submission.getId());
+                link.setFileId(fileId);
+                submissionFileMapper.insert(link);
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void audit(Long id, AuditDTO dto) {
+        if (!List.of(ColSubmission.STATUS_APPROVED, ColSubmission.STATUS_REJECTED).contains(dto.getStatus())) {
+            throw new BizException("审核状态只能为 APPROVED 或 REJECTED");
+        }
+        ColSubmission submission = getById(id);
+        if (submission == null) {
+            throw new BizException("投稿不存在");
+        }
+        if (!ColSubmission.STATUS_PENDING.equals(submission.getStatus())) {
+            throw new BizException("仅待审核状态可审核");
+        }
+        submission.setStatus(dto.getStatus());
+        submission.setAuditRemark(dto.getAuditRemark());
+        if (StringUtils.hasText(dto.getDonorInfo())) {
+            submission.setDonorInfo(dto.getDonorInfo());
+        }
+        updateById(submission);
+
+        // 审核通过 → 自动写入资料库: 分类优先取审核时指定, 否则按投稿类型映射; 附件取首个, 来源标注捐赠人
+        if (ColSubmission.STATUS_APPROVED.equals(dto.getStatus())) {
+            List<ColSubmissionFile> links = submissionFileMapper.selectList(
+                    new LambdaQueryWrapper<ColSubmissionFile>()
+                            .eq(ColSubmissionFile::getSubmissionId, id)
+                            .orderByAsc(ColSubmissionFile::getId));
+            LibMaterial material = new LibMaterial();
+            String category = StringUtils.hasText(dto.getCategory())
+                    ? dto.getCategory()
+                    : CATEGORY_MAP.getOrDefault(submission.getMaterialType(), "文档");
+            material.setCategory(category);
+            material.setTitle(submission.getTitle());
+            material.setDescription(submission.getDescription());
+            material.setYear(submission.getEra());
+            material.setFileId(links.isEmpty() ? null : links.get(0).getFileId());
+            boolean anonymous = submission.getIsAnonymous() != null && submission.getIsAnonymous() == 1;
+            material.setSource(anonymous ? "匿名捐赠" : submission.getContributorName());
+            material.setSourceType("征集");
+            material.setStatus("ENABLED");
+            libMaterialMapper.insert(material);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteSubmission(Long id) {
+        ColSubmission submission = getById(id);
+        if (submission == null) {
+            throw new BizException("投稿不存在");
+        }
+        removeById(id);
+        submissionFileMapper.delete(new LambdaQueryWrapper<ColSubmissionFile>()
+                .eq(ColSubmissionFile::getSubmissionId, id));
+    }
+
+    @Override
+    public List<DonorVO> donorList() {
+        List<Map<String, Object>> rows = baseMapper.selectMaps(new QueryWrapper<ColSubmission>()
+                .select("contributor_name AS name", "COUNT(*) AS count")
+                .eq("status", ColSubmission.STATUS_APPROVED)
+                .eq("is_anonymous", 0)
+                .isNotNull("contributor_name")
+                .ne("contributor_name", "")
+                .groupBy("contributor_name")
+                .orderByDesc("count"));
+        return rows.stream().map(row -> {
+            DonorVO vo = new DonorVO();
+            vo.setName((String) row.get("name"));
+            vo.setCount(((Number) row.get("count")).longValue());
+            return vo;
+        }).toList();
+    }
+}

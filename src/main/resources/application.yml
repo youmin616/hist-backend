@@ -1,0 +1,61 @@
+# ============================ 服务器基础配置 ============================
+server:
+  # 服务监听端口
+  port: 8080
+  servlet:
+    # 全局 API 路径前缀，所有接口均以 /api 开头
+    context-path: /api
+
+# ============================ Spring 核心配置 ============================
+spring:
+  application:
+    # 应用名称，用于日志与注册标识
+    name: xsg-server
+  profiles:
+    # 激活的环境配置：dev 开发 / prod 生产，对应 application-dev.yml / application-prod.yml
+    active: dev
+  servlet:
+    multipart:
+      # 单个上传文件大小上限（资料库附件、征集材料等）
+      max-file-size: 50MB
+      # 单次请求（含所有文件与表单字段）总大小上限
+      max-request-size: 50MB
+  sql:
+    init:
+      # 每次启动执行建表脚本；schema.sql 内均为 CREATE TABLE IF NOT EXISTS，幂等可重复执行
+      mode: always
+      schema-locations: classpath:sql/schema.sql
+      # 表已存在等错误忽略，保证老库启动不受影响
+      continue-on-error: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # 静态资源浏览器缓存时长（秒），即 1 小时
+          max-age: 3600
+
+# ============================ MyBatis-Plus 配置 ============================
+mybatis-plus:
+  configuration:
+    # 数据库下划线列名与实体驼峰属性自动映射（如 task_name -> taskName）
+    map-underscore-to-camel-case: true
+    # SQL 日志输出到 Slf4j，便于调试时查看实际执行语句
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    # 关闭启动时 MyBatis-Plus 的 ASCII 横幅
+    banner: false
+    db-config:
+      # 逻辑删除字段（deleted）：删除只打标记不物理删除，便于追溯与恢复
+      logic-delete-field: deleted
+      # 已删除标记值
+      logic-delete-value: 1
+      # 未删除标记值
+      logic-not-delete-value: 0
+
+# ============================ 平台自定义配置（xsg 前缀） ============================
+xsg:
+  jwt:
+    # JWT 签名密钥（HS256），用于签发与校验登录令牌
+    secret: xsg-nhyz-2024-0f7c3a9e5b1d4f8a2c6e0b3d7f9a1c5e8b2d4f6a0c3e5b7d9f1a3c5e7b9d0f2a
+    # 登录令牌有效期（小时），超时需重新登录
+    expire-hours: 12

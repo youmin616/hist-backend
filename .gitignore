@@ -1,0 +1,27 @@
+# Java
+target/
+*.class
+*.jar
+!.mvn/wrapper/*.jar
+
+# Node
+node_modules/
+dist/
+*.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Runtime
+uploads/
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# temp
+.tmp_extract/
