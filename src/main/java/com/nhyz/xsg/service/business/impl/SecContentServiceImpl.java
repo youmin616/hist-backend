@@ -15,6 +15,7 @@ import com.nhyz.xsg.entity.po.SecContentVersion;
 import com.nhyz.xsg.mapper.SecContentMapper;
 import com.nhyz.xsg.mapper.SecContentVersionMapper;
 import com.nhyz.xsg.service.business.SecContentService;
+import com.nhyz.xsg.service.business.SensitiveContentService;
 import com.nhyz.xsg.entity.vo.ContentDetailVO;
 import com.nhyz.xsg.entity.vo.ContentVO;
 import com.nhyz.xsg.entity.vo.ContentVersionVO;
@@ -51,13 +52,14 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     private final SecContentVersionMapper versionMapper;
     private final SysUserMapper sysUserMapper;
     private final SysFileMapper sysFileMapper;
+    private final SensitiveContentService sensitiveContentService;
 
     @Override
     public Page<ContentVO> pageQuery(long current, long size, Long sectionId, String status,
                                      String contentType, String title) {
         // EDITOR 板块级权限隔离: 非 ADMIN/AUDITOR 且有授权列表时仅显示授权板块(空列表=不限制)
         List<Long> allowedSectionIds = null;
-        if (!SecurityUtil.hasRole("ADMIN") && !SecurityUtil.hasRole("AUDITOR")) {
+        if (!SecurityUtil.hasRole("ADMIN")) {
             List<String> codes = SecurityUtil.getSections();
             if (!codes.isEmpty()) {
                 allowedSectionIds = sectionMapper.selectList(
@@ -104,7 +106,10 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                 .orderByDesc(SecContent::getIsTop)
                 .orderByDesc(SecContent::getPublishTime)
                 .orderByDesc(SecContent::getId));
-        return toVOPage(page);
+        Page<ContentVO> result = toVOPage(page);
+        // 风险标记仅用于后台审核，公开列表不输出该字段。
+        result.getRecords().forEach(item -> item.setSensitiveFlag(null));
+        return result;
     }
 
     @Override
@@ -119,7 +124,11 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         if (!SecContent.STATUS_PUBLISHED.equals(content.getStatus())) {
             throw new BizException("内容不存在或未发布");
         }
-        return toDetailVO(content);
+        ContentDetailVO result = toDetailVO(content);
+        // hitWords 绝不能经公开接口暴露；置空后由 Jackson 省略该字段。
+        result.setSensitiveFlag(null);
+        result.setHitWords(null);
+        return result;
     }
 
     @Override
@@ -143,6 +152,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         content.setPublishTime(dto.getPublishTime());
         content.setStatus(SecContent.STATUS_DRAFT);
         content.setCreatorId(SecurityUtil.getUserId());
+        applySensitiveScan(content);
         save(content);
         // 版本 V1: 创建即留首版快照, 后续每次修改/还原前都追加新版本
         snapshot(content, 1, "创建");
@@ -152,13 +162,14 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     @Transactional
     public void updateContent(ContentUpdateDTO dto) {
         SecContent exist = requireContent(dto.getId());
+        checkSectionPermission(exist.getSectionId());
         // 草稿/已下架/已发布 均可编辑; 审核中与已归档不可编辑, 避免与审核流冲突
         if (!List.of(SecContent.STATUS_DRAFT, SecContent.STATUS_OFFLINE, SecContent.STATUS_PUBLISHED)
                 .contains(exist.getStatus())) {
             throw new BizException("当前状态不可编辑: " + exist.getStatus());
         }
-        // 权限规则(校史权威性要求): 已发布内容仅 ADMIN 可直接修改(即时生效);
-        // 其余角色须先下架再编辑, 重新走三级审核后方可重新发布
+        // 权限规则(校史权威性要求): 已发布内容仅 ADMIN 可直接修改;
+        // 其余角色须先下架再编辑。若修改后命中敏感词，即使 ADMIN 修改也须重新人工审核。
         if (SecContent.STATUS_PUBLISHED.equals(exist.getStatus()) && !SecurityUtil.hasRole("ADMIN")) {
             throw new BizException(403, "已发布内容仅管理员可直接修改，请先下架后编辑再提交审核");
         }
@@ -175,6 +186,12 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         }
         if (dto.getPublishTime() != null) {
             exist.setPublishTime(dto.getPublishTime());
+        }
+        applySensitiveScan(exist);
+        if (Integer.valueOf(1).equals(exist.getSensitiveFlag())
+                && SecContent.STATUS_PUBLISHED.equals(exist.getStatus())) {
+            exist.setStatus(SecContent.STATUS_REVIEW1);
+            exist.setAuditRemark("检测到敏感词，已转入人工审核");
         }
         updateById(exist);
     }
@@ -194,26 +211,35 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     @Override
     public void audit(Long id, ContentAuditDTO dto) {
         SecContent content = requireContent(id);
-        checkSectionPermission(content.getSectionId());
+        // 审核使用独立权限，不能因审核员没有板块编辑权而被拦截。
+        if (!SecurityUtil.canAuditInternal()) {
+            throw new BizException(403, "无内部内容审核权限");
+        }
         String status = content.getStatus();
         if (!List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2, SecContent.STATUS_REVIEW3)
                 .contains(status)) {
             throw new BizException("当前状态不可审核: " + status);
         }
-        // 角色校验: 逐级收紧, 初审 EDITOR 即可, 终审仅 ADMIN, 防止越级操作
-        if (SecContent.STATUS_REVIEW1.equals(status)
-                && !SecurityUtil.hasRole("EDITOR") && !SecurityUtil.hasRole("AUDITOR") && !SecurityUtil.hasRole("ADMIN")) {
-            throw new BizException(403, "初审需要 EDITOR/AUDITOR/ADMIN 角色");
-        }
-        if (SecContent.STATUS_REVIEW2.equals(status)
-                && !SecurityUtil.hasRole("AUDITOR") && !SecurityUtil.hasRole("ADMIN")) {
-            throw new BizException(403, "复审需要 AUDITOR/ADMIN 角色");
+        // 内部审核管理员负责初审与复审，超级管理员负责终审；外部审核管理员不参与内容审核。
+        if (List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2).contains(status)
+                && !SecurityUtil.hasRole("INTERNAL_AUDITOR") && !SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "该环节需要内部审核管理员或超级管理员");
         }
         if (SecContent.STATUS_REVIEW3.equals(status) && !SecurityUtil.hasRole("ADMIN")) {
             throw new BizException(403, "终审需要 ADMIN 角色");
         }
 
         content.setAuditorId(SecurityUtil.getUserId());
+        // 审核员确认内容无误时，可明确选择直接发布，跳过剩余审核环节。
+        if (dto.getApproved() && Boolean.TRUE.equals(dto.getPublishNow())) {
+            content.setStatus(SecContent.STATUS_PUBLISHED);
+            content.setAuditRemark(dto.getAuditRemark());
+            if (content.getPublishTime() == null) {
+                content.setPublishTime(LocalDateTime.now());
+            }
+            updateById(content);
+            return;
+        }
         if (!dto.getApproved()) {
             // 驳回: 无论处于哪一级都直接退回 DRAFT, 由编辑改后重新走完整三级流程
             if (!StringUtils.hasText(dto.getAuditRemark())) {
@@ -236,6 +262,19 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                 default -> throw new BizException("当前状态不可审核");
             }
         }
+        updateById(content);
+    }
+
+    @Override
+    public void withdraw(Long id) {
+        SecContent content = requireContent(id);
+        checkSectionPermission(content.getSectionId());
+        if (!List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2, SecContent.STATUS_REVIEW3)
+                .contains(content.getStatus())) {
+            throw new BizException("仅审核中的内容可撤回修改");
+        }
+        content.setStatus(SecContent.STATUS_DRAFT);
+        content.setAuditRemark("已从审核流程撤回，可修改后重新提交");
         updateById(content);
     }
 
@@ -270,6 +309,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
             if (content == null) {
                 continue;
             }
+            checkSectionPermission(content.getSectionId());
             switch (dto.getAction()) {
                 case "OFFLINE" -> {
                     // 仅已发布内容可下架, 其它状态静默忽略
@@ -356,13 +396,22 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         content.setTitle(version.getTitle());
         content.setContent(version.getContent());
         content.setStatus(SecContent.STATUS_DRAFT);
+        applySensitiveScan(content);
         updateById(content);
+    }
+
+    /** 统一记录扫描结果；未命中时清空旧命中词，避免修改后残留风险提示。 */
+    private void applySensitiveScan(SecContent content) {
+        SensitiveContentService.ScanResult scan = sensitiveContentService.scan(
+                content.getTitle(), content.getContent());
+        content.setSensitiveFlag(scan.hit() ? 1 : 0);
+        content.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
     }
 
     /** 板块级权限校验: EDITOR 仅可操作授权板块, 不符抛 403"无该板块操作权限" */
     private void checkSectionPermission(Long sectionId) {
         SecSection section = sectionMapper.selectById(sectionId);
-        if (section != null && !SecurityUtil.hasSection(section.getCode())) {
+        if (section != null && !SecurityUtil.canEditContent(section.getCode())) {
             throw new BizException(403, "无该板块操作权限");
         }
     }

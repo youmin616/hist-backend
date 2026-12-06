@@ -32,16 +32,24 @@ import java.util.stream.Collectors;
 public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMaterial>
         implements LibMaterialService {
 
+    private static final java.util.Set<String> CATEGORIES = java.util.Set.of(
+            "图片", "视频", "文档", "荣誉", "人物", "活动", "大事记", "案例", "校庆",
+            "设计参考", "文案参考", "布局参考", "功能参考");
+    private static final java.util.Set<String> ANNIVERSARY_TYPES = java.util.Set.of(
+            "VIDEO", "DOC", "GUEST", "ACTIVITY", "RETURN");
+
     private final SysFileMapper sysFileMapper;
+    private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
 
     @Override
     public Page<LibMaterialVO> pageQuery(long current, long size, String category, String title,
-                                         String year, String sourceType) {
+                                         String year, String sourceType, String anniversaryType) {
         Page<LibMaterial> page = page(new Page<>(current, size), new LambdaQueryWrapper<LibMaterial>()
                 .eq(StringUtils.hasText(category), LibMaterial::getCategory, category)
                 .like(StringUtils.hasText(title), LibMaterial::getTitle, title)
                 .eq(StringUtils.hasText(year), LibMaterial::getYear, year)
                 .eq(StringUtils.hasText(sourceType), LibMaterial::getSourceType, sourceType)
+                .eq(StringUtils.hasText(anniversaryType), LibMaterial::getAnniversaryType, anniversaryType)
                 .orderByDesc(LibMaterial::getId));
 
         List<LibMaterial> records = page.getRecords();
@@ -58,6 +66,7 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
             BeanUtils.copyProperties(m, vo);
             SysFile file = m.getFileId() == null ? null : fileMap.get(m.getFileId());
             vo.setFileUrl(file != null ? file.getFileUrl() : null);
+            vo.setCloudStatus(file != null ? file.getCloudStatus() : null);
             return vo;
         }).toList());
         return voPage;
@@ -78,20 +87,29 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void createMaterial(LibMaterial material) {
-        if (!StringUtils.hasText(material.getCategory()) || !StringUtils.hasText(material.getTitle())) {
-            throw new BizException("分类和标题不能为空");
+        if (!com.nhyz.xsg.security.SecurityUtil.canEditLibrary()) {
+            throw new BizException(403, "无资料库编辑权限");
         }
+        validateMaterial(material);
+        standardizationService.validate(material.getFileId(), material.getCategory());
         material.setId(null);
         material.setSourceType("人工上传");
         if (!StringUtils.hasText(material.getStatus())) {
             material.setStatus("ENABLED");
         }
         save(material);
+        standardizationService.standardize(material.getFileId(), material.getCategory(),
+                material.getYear(), material.getId());
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void updateMaterial(LibMaterial material) {
+        if (!com.nhyz.xsg.security.SecurityUtil.canEditLibrary()) {
+            throw new BizException(403, "无资料库编辑权限");
+        }
         if (material.getId() == null) {
             throw new BizException("资料ID不能为空");
         }
@@ -99,13 +117,65 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
         if (exist == null) {
             throw new BizException("资料不存在");
         }
-        // 不允许改来源类型
+        String category = StringUtils.hasText(material.getCategory()) ? material.getCategory() : exist.getCategory();
+        String year = material.getYear() != null ? material.getYear() : exist.getYear();
+        if ("校庆".equals(category) && !StringUtils.hasText(material.getAnniversaryType())) {
+            material.setAnniversaryType(exist.getAnniversaryType());
+        }
+        material.setCategory(category);
+        validateMaterial(material);
+        standardizationService.validate(material.getFileId(), category);
+        // 不允许通过编辑修改来源类型。
         material.setSourceType(null);
         updateById(material);
+        standardizationService.standardize(material.getFileId(), category, year, material.getId());
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void changeCategory(List<Long> ids, String category) {
+        if (!com.nhyz.xsg.security.SecurityUtil.canEditLibrary()) {
+            throw new BizException(403, "无资料库编辑权限");
+        }
+        if (!CATEGORIES.contains(category)) {
+            throw new BizException("未知资料分类: " + category);
+        }
+        List<LibMaterial> materials = listByIds(ids);
+        for (LibMaterial material : materials) {
+            if ("校庆".equals(category) && !ANNIVERSARY_TYPES.contains(material.getAnniversaryType())) {
+                throw new BizException("资料「" + material.getTitle() + "」缺少校庆资料类型，请单独编辑后再归类");
+            }
+            standardizationService.validate(material.getFileId(), category);
+        }
+        for (LibMaterial material : materials) {
+            material.setCategory(category);
+            updateById(material);
+            standardizationService.standardize(material.getFileId(), category, material.getYear(), material.getId());
+        }
+    }
+
+    /** 校验分类与校庆结构化类型，所有人工入库入口使用同一规则。 */
+    private void validateMaterial(LibMaterial material) {
+        if (!StringUtils.hasText(material.getCategory()) || !StringUtils.hasText(material.getTitle())) {
+            throw new BizException("分类和标题不能为空");
+        }
+        if (!CATEGORIES.contains(material.getCategory())) {
+            throw new BizException("未知资料分类: " + material.getCategory());
+        }
+        if ("校庆".equals(material.getCategory())
+                && !ANNIVERSARY_TYPES.contains(material.getAnniversaryType())) {
+            throw new BizException("校庆资料必须选择影像、文稿、嘉宾、活动或校友返校类型");
+        }
+        if (!"校庆".equals(material.getCategory())) {
+            material.setAnniversaryType(null);
+        }
     }
 
     @Override
     public void deleteMaterial(Long id) {
+        if (!com.nhyz.xsg.security.SecurityUtil.canEditLibrary()) {
+            throw new BizException(403, "无资料库编辑权限");
+        }
         LibMaterial exist = getById(id);
         if (exist == null) {
             throw new BizException("资料不存在");

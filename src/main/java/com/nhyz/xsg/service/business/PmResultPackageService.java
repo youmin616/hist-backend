@@ -7,7 +7,7 @@ import com.nhyz.xsg.entity.vo.ResultPackageVO;
 import java.util.List;
 
 /**
- * 成果归档包服务接口: 按项目打包导出与归档
+ * 成果归档包服务接口: 项目过程资料、实体附件与门户页面 JSON 的 ZIP 归档
  */
 public interface PmResultPackageService extends IService<PmResultPackage> {
 

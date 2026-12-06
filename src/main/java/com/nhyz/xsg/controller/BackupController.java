@@ -35,8 +35,8 @@ public class BackupController {
     private final BackupService backupService;
 
     /**
-     * 手动触发数据库备份（POST /backup/run，需登录且仅 ADMIN）<br>
-     * 立即执行一次备份并返回备份记录。
+     * 手动触发 ZIP 备份（POST /backup/run，需登录且仅 ADMIN）<br>
+     * 打包数据库 SQL 与 uploads 文件，并返回本地及云镜像状态。
      */
     @PostMapping("/run")
     @OpLog(value = "手动备份数据库", module = "数据备份")

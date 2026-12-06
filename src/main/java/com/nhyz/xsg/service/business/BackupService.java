@@ -7,15 +7,15 @@ import java.io.File;
 import java.util.List;
 
 /**
- * 数据库备份服务接口: mysqldump 备份记录与文件管理
+ * 备份服务接口：mysqldump SQL 与 uploads 实体文件组成 ZIP，并记录可选云镜像状态
  */
 public interface BackupService extends IService<BackupRecord> {
 
     /**
      * 执行备份(同步), 返回记录
      *
-     * @param type 备份类型(MANUAL 手动 / AUTO 定时)
-     * @return 备份记录(含执行结果状态, 失败也落库)
+     * @param type 备份类型(MANUAL 手动 / DAILY 日备份 / MONTHLY 月备份)
+     * @return 备份记录(含本地与云端执行状态, 失败也落库)
      * @throws BizException 备份目录创建失败时抛出
      */
     BackupRecord doBackup(String type);

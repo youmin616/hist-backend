@@ -19,15 +19,17 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * 文件上传实现: 磁盘按 "上传根目录/yyyyMM/" 分月目录存储, 文件名 UUID 去冲突,
- * 入库记录保存原始文件名与可访问 URL(/files/yyyyMM/xxx)。
+ * 文件上传实现：先以 UUID 临时文件名安全落盘，资料入库时再由标准化服务统一命名和格式。
  */
 @Slf4j
 @Service
+@lombok.RequiredArgsConstructor
 public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> implements SysFileService {
 
     @Value("${xsg.upload-dir}")
     private String uploadDir;
+
+    private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
 
     @Override
     public SysFile upload(MultipartFile file, String bizType) {
@@ -40,9 +42,7 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         if (dotIndex >= 0) {
             suffix = originalName.substring(dotIndex);
         }
-        // 按 yyyyMM 分目录存储, 避免单目录文件过多, 也便于按月归档清理
         String dateDir = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
-        // UUID 重命名防止同名文件互相覆盖, 保留原后缀
         String fileName = UUID.randomUUID().toString().replace("-", "") + suffix;
 
         File dir = new File(uploadDir, dateDir);
@@ -56,10 +56,6 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
             log.error("文件保存失败", e);
             throw new BizException("文件保存失败: " + e.getMessage());
         }
-        // 史料标准化: 图片超 1920px 宽自动等比压缩(统一尺寸, 控制展厅加载体积)
-        if (suffix.matches("(?i)\\.(jpg|jpeg|png|webp)")) {
-            compressImage(dest, suffix);
-        }
 
         SysFile sysFile = new SysFile();
         sysFile.setOriginalName(originalName);
@@ -71,6 +67,7 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         sysFile.setBizType(bizType);
         sysFile.setUploaderId(SecurityUtil.getUserId());
         save(sysFile);
+        standardizationService.recordHash(sysFile);
         return sysFile;
     }
 
@@ -79,29 +76,5 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         return page(new Page<>(current, size),
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysFile>()
                         .orderByDesc(SysFile::getId));
-    }
-
-    /** 图片等比压缩: 宽超 1920px 时按比例缩小并覆盖原文件(失败不阻断上传) */
-    private void compressImage(File dest, String suffix) {
-        try {
-            java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(dest);
-            if (src == null || src.getWidth() <= 1920) {
-                return;
-            }
-            int width = 1920;
-            int height = (int) (src.getHeight() * 1920.0 / src.getWidth());
-            java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(
-                    width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
-            java.awt.Graphics2D g = scaled.createGraphics();
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
-                    java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(src, 0, 0, width, height, null);
-            g.dispose();
-            // 统一写回 JPG 编码统一格式(PNG 透明图可能失真, 校史照片场景可接受)
-            javax.imageio.ImageIO.write(scaled, "jpg", dest);
-            log.info("图片已压缩至 1920px: {}", dest.getName());
-        } catch (Exception e) {
-            log.warn("图片压缩失败(保留原图): {}", e.getMessage());
-        }
     }
 }

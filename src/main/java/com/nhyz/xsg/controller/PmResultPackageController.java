@@ -32,6 +32,7 @@ import java.util.Map;
 public class PmResultPackageController {
 
     private final PmResultPackageService packageService;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     /**
      * 生成成果 ZIP 并归档（POST /pm/project/{id}/package，需登录）<br>
@@ -62,6 +63,7 @@ public class PmResultPackageController {
         if (record == null) {
             throw new BizException("归档包不存在");
         }
+        accessService.requireMember(record.getProjectId());
         Path path = Path.of(record.getFilePath());
         if (!Files.exists(path)) {
             throw new BizException("归档包文件已丢失");

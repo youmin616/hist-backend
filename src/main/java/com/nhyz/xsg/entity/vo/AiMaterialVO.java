@@ -37,6 +37,12 @@ public class AiMaterialVO {
     /** 状态: PENDING待审/ADOPTED已采用/DISCARDED已废弃（status） */
     private String status;
 
+    /** 已生成的板块内容ID（content_id） */
+    private Long contentId;
+
+    /** 本地原始图片或扫描件ID（file_id） */
+    private Long fileId;
+
     /** 审核意见（audit_remark） */
     private String auditRemark;
 
@@ -51,6 +57,15 @@ public class AiMaterialVO {
     private String years;
 
     private LocalDateTime collectedAt;
+
+    /** 素材负责人用户ID（assignee_id） */
+    private Long assigneeId;
+
+    /** 素材负责人昵称(联 sys_user.nickname) */
+    private String assigneeNickname;
+
+    /** 最近分派时间（assigned_at） */
+    private LocalDateTime assignedAt;
 
     /** 创建时间（create_time） */
     private LocalDateTime createTime;

@@ -6,6 +6,7 @@ import com.nhyz.xsg.entity.po.AiSource;
 import com.nhyz.xsg.entity.po.PmCollectItem;
 import com.nhyz.xsg.mapper.PmCollectItemMapper;
 import com.nhyz.xsg.entity.po.PmProject;
+import com.nhyz.xsg.entity.po.PmProjectMember;
 import com.nhyz.xsg.entity.po.SecSection;
 import com.nhyz.xsg.mapper.AiKeywordMapper;
 import com.nhyz.xsg.mapper.AiSourceMapper;
@@ -16,15 +17,18 @@ import com.nhyz.xsg.mapper.PortalSettingMapper;
 import com.nhyz.xsg.entity.po.SysRole;
 import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.entity.po.SysUserRole;
+import com.nhyz.xsg.entity.po.SysUserSection;
 import com.nhyz.xsg.mapper.SysRoleMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.mapper.SysUserRoleMapper;
+import com.nhyz.xsg.mapper.SysUserSectionMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -43,6 +47,7 @@ public class DataInitializer implements CommandLineRunner {
     private final SysRoleMapper roleMapper;
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysUserSectionMapper userSectionMapper;
     private final PasswordEncoder passwordEncoder;
     private final SecSectionMapper sectionMapper;
     private final PmProjectMapper projectMapper;
@@ -59,13 +64,43 @@ public class DataInitializer implements CommandLineRunner {
         initRoles();
         initAdmin();
         initSections();
+        initInitialUsers();
         initDefaultProject();
         initPortalSettings();
         initPortalLayoutSetting();
         initLibMaterialEditionColumn();
+        initOutlineEventTable();
         initAiKeywords();
         initAiSources();
         initCollectItems();
+    }
+
+    /** 校史馆项目初始负责人固定为 admin，同时赋予全部项目权限；重复启动保持幂等。 */
+    private void ensureAdminDirector() {
+        SysUser admin = userMapper.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, "admin"));
+        if (admin == null || projectMapper.selectById(1L) == null) {
+            return;
+        }
+        List<PmProjectMember> records = jdbcTemplate.query(
+                "SELECT id, user_id, duty, permission FROM pm_project_member WHERE project_id = 1 AND user_id = ?",
+                (rs, rowNum) -> {
+                    PmProjectMember m = new PmProjectMember();
+                    m.setId(rs.getLong("id"));
+                    m.setUserId(rs.getLong("user_id"));
+                    m.setDuty(rs.getString("duty"));
+                    m.setPermission(rs.getString("permission"));
+                    return m;
+                }, admin.getId());
+        String allPermissions = "BUDGET,OUTLINE,TASK,REVIEW";
+        if (records.isEmpty()) {
+            jdbcTemplate.update("INSERT INTO pm_project_member(project_id,user_id,duty,permission,remark) VALUES(1,?,'DIRECTOR',?,'系统初始项目负责人')",
+                    admin.getId(), allPermissions);
+            log.info("已为校史馆项目初始化项目负责人: admin");
+        } else {
+            // 即使旧库把 admin 建成普通成员，也升级为初始负责人并补齐权限。
+            jdbcTemplate.update("UPDATE pm_project_member SET duty='DIRECTOR', permission=? WHERE id=?",
+                    allPermissions, records.get(0).getId());
+        }
     }
 
     /** 兼容老库: lib_material 增加校庆届别 edition 列(不存在才 ALTER) */
@@ -85,8 +120,62 @@ public class DataInitializer implements CommandLineRunner {
         addColumnIfMissing("ai_material", "persons", "VARCHAR(500) DEFAULT NULL COMMENT '人物线索(逗号分隔)'");
         addColumnIfMissing("ai_material", "events", "VARCHAR(500) DEFAULT NULL COMMENT '事件线索(逗号分隔)'");
         addColumnIfMissing("ai_material", "years", "VARCHAR(128) DEFAULT NULL COMMENT '年份线索(逗号分隔)'");
+        // 板块图标字段(动态板块用)
+        addColumnIfMissing("sec_section", "icon", "VARCHAR(16) DEFAULT NULL COMMENT '板块图标(emoji)'");
+        addColumnIfMissing("sec_section", "intro", "VARCHAR(255) DEFAULT NULL COMMENT '展馆导览板块简介'");
+        // 旧库只补空值，不覆盖用户已经修改过的图标或简介。
+        Map<String, String[]> presentation = new LinkedHashMap<>();
+        presentation.put("HISTORY", new String[]{"⛩", "百年学府的岁月足迹，从创校到今天的办学历程"});
+        presentation.put("TEACHER", new String[]{"✒", "一代代教书育人者，立德树人的师者群像"});
+        presentation.put("MORAL", new String[]{"✦", "党建引领，德育为先，培根铸魂的育人实践"});
+        presentation.put("ACHIEVEMENT", new String[]{"❖", "桃李芬芳，硕果累累，学校发展的辉煌成就"});
+        presentation.put("CULTURE", new String[]{"❀", "丰富多彩的校园生活，浸润心灵的文化氛围"});
+        presentation.put("ALUMNI", new String[]{"✧", "遍布四海的校友英才，母校永远的骄傲"});
+        presentation.put("FUTURE", new String[]{"☀", "面向未来的宏伟蓝图，续写新的百年华章"});
+        presentation.forEach((code, values) -> jdbcTemplate.update(
+                "UPDATE sec_section SET icon=IF(NULLIF(icon,'') IS NULL,?,icon), intro=IF(NULLIF(intro,'') IS NULL,?,intro) WHERE code=?",
+                values[0], values[1], code));
+        addColumnIfMissing("portal_page", "device_config_json", "LONGTEXT DEFAULT NULL COMMENT '多终端配置JSON'");
+        // 任务发布人与清单项字段
+        addColumnIfMissing("pm_task", "publisher_id", "BIGINT DEFAULT NULL COMMENT '发布人ID'");
+        addColumnIfMissing("pm_task", "checklist_json", "TEXT DEFAULT NULL COMMENT '清单项JSON([{name,weight,done,date}])'");
+        addColumnIfMissing("pm_task", "execution_note", "TEXT DEFAULT NULL COMMENT '执行人最新执行说明'");
+        addColumnIfMissing("pm_task", "evidence_json", "TEXT DEFAULT NULL COMMENT '执行凭证JSON'");
+        addColumnIfMissing("pm_task", "started_at", "DATETIME DEFAULT NULL COMMENT '实际开始时间'");
+        addColumnIfMissing("pm_task", "completed_at", "DATETIME DEFAULT NULL COMMENT '实际完成时间'");
+        // 预算按单个科目提交和审核，不使用整项目一次性审核。
+        addColumnIfMissing("pm_budget_item", "review_status", "VARCHAR(16) NOT NULL DEFAULT 'DRAFT' COMMENT '单项审核状态'");
+        addColumnIfMissing("pm_budget_item", "review_remark", "VARCHAR(500) DEFAULT NULL COMMENT '审核意见'");
+        addColumnIfMissing("pm_budget_item", "submitter_id", "BIGINT DEFAULT NULL COMMENT '提交人ID'");
+        addColumnIfMissing("pm_budget_item", "submit_time", "DATETIME DEFAULT NULL COMMENT '提交审核时间'");
+        addColumnIfMissing("pm_budget_item", "reviewer_id", "BIGINT DEFAULT NULL COMMENT '审核人ID'");
+        addColumnIfMissing("pm_budget_item", "review_time", "DATETIME DEFAULT NULL COMMENT '审核时间'");
+        // 项目成员岗位与权限分离：duty 存岗位，permission 存权限
+        addColumnIfMissing("pm_project_member", "permission", "VARCHAR(32) DEFAULT NULL COMMENT '权限(BUDGET预算/OUTLINE纲要/TASK任务/REVIEW审核)'");
+        // 校史馆项目：超级管理员默认成为初始项目负责人
+        ensureAdminDirector();
         // 预算审批状态
         addColumnIfMissing("pm_project", "budget_status", "VARCHAR(16) NOT NULL DEFAULT 'EDITING' COMMENT '预算审批状态'");
+        // 合同功能补齐：结构化校庆资料、收资关联、AI 分派、文件摘要与云镜像。
+        addColumnIfMissing("lib_material", "anniversary_type", "VARCHAR(32) DEFAULT NULL COMMENT '校庆资料类型: VIDEO/DOC/GUEST/ACTIVITY/RETURN'");
+        addColumnIfMissing("pm_collect_item", "material_id", "BIGINT DEFAULT NULL COMMENT '关联资料库资料ID'");
+        addColumnIfMissing("ai_material", "assignee_id", "BIGINT DEFAULT NULL COMMENT '自动分派的板块负责人ID'");
+        addColumnIfMissing("ai_material", "assigned_at", "DATETIME DEFAULT NULL COMMENT '分派时间'");
+        addColumnIfMissing("ai_material", "file_id", "BIGINT DEFAULT NULL COMMENT '本地原始图片或扫描件ID'");
+        addColumnIfMissing("ai_material", "content_id", "BIGINT DEFAULT NULL COMMENT '已生成的板块内容ID'");
+        addColumnIfMissing("sys_file", "file_hash", "CHAR(64) DEFAULT NULL COMMENT '文件内容SHA-256摘要'");
+        addColumnIfMissing("sys_file", "cloud_key", "VARCHAR(500) DEFAULT NULL COMMENT 'S3兼容云存储对象键'");
+        addColumnIfMissing("sys_file", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL' COMMENT '云镜像状态: LOCAL/SUCCESS/FAIL'");
+        addColumnIfMissing("backup_record", "cloud_key", "VARCHAR(500) DEFAULT NULL COMMENT '云端备份对象键'");
+        addColumnIfMissing("backup_record", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL' COMMENT '云端状态: LOCAL/SUCCESS/FAIL'");
+        // 敏感内容只作风险标记，最终发布仍必须经过人工审核。
+        addColumnIfMissing("sec_content", "sensitive_flag", "TINYINT NOT NULL DEFAULT 0 COMMENT '是否命中敏感内容: 1是 0否'");
+        addColumnIfMissing("sec_content", "hit_words", "VARCHAR(500) DEFAULT NULL COMMENT '内部可见的敏感命中词'");
+        addColumnIfMissing("col_submission", "sensitive_flag", "TINYINT NOT NULL DEFAULT 0 COMMENT '是否命中敏感内容: 1是 0否'");
+        addColumnIfMissing("col_submission", "hit_words", "VARCHAR(500) DEFAULT NULL COMMENT '内部可见的敏感命中词'");
+        // 操作日志哈希链用于发现删除或篡改，历史空哈希在校验时单独标识。
+        addColumnIfMissing("sys_operation_log", "prev_hash", "CHAR(64) DEFAULT NULL COMMENT '上一条日志哈希'");
+        addColumnIfMissing("sys_operation_log", "log_hash", "CHAR(64) DEFAULT NULL COMMENT '当前日志哈希'");
     }
 
     /** 通用补列: 列不存在才 ALTER TABLE ADD COLUMN */
@@ -100,20 +189,96 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
-    /** 初始化内置角色: 角色表为空才插入(幂等), 含 ADMIN/AUDITOR/EDITOR/VIEWER 四种 */
+    /** 逐个补齐明确身份，并把旧的笼统审核员/编辑员迁移到细分角色。 */
     private void initRoles() {
-        Long count = roleMapper.selectCount(null);
-        if (count != null && count > 0) {
-            return;
-        }
         List<SysRole> roles = List.of(
                 buildRole("ADMIN", "超级管理员", "拥有系统全部权限"),
-                buildRole("AUDITOR", "审核管理员", "负责内容审核"),
-                buildRole("EDITOR", "板块编辑员", "负责板块内容编辑"),
-                buildRole("VIEWER", "只读观察员", "仅可查看")
+                buildRole("VIEWER", "普通用户", "可浏览系统并参与被分配的项目"),
+                buildRole("SECTION_EDITOR", "单板块编辑员", "仅可编辑负责的对应板块"),
+                buildRole("FULL_EDITOR", "全板块编辑员", "可编辑全板块及资料库，可选派单板块/资料库编辑员"),
+                buildRole("LIB_EDITOR", "资料库编辑员", "仅可编辑资料库"),
+                buildRole("EXTERNAL_AUDITOR", "外部审核管理员", "负责征集活动与线上投稿审核"),
+                buildRole("INTERNAL_AUDITOR", "内部审核管理员", "负责板块内容审核，可选派外部审核员")
         );
-        roles.forEach(roleMapper::insert);
-        log.info("初始化内置角色完成: ADMIN/AUDITOR/EDITOR/VIEWER");
+        for (SysRole role : roles) {
+            Long count = roleMapper.selectCount(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, role.getCode()));
+            if (count == null || count == 0) {
+                roleMapper.insert(role);
+            }
+        }
+        migrateLegacyRole("EDITOR", List.of("SECTION_EDITOR"));
+        migrateLegacyRole("AUDITOR", List.of("INTERNAL_AUDITOR", "EXTERNAL_AUDITOR"));
+    }
+
+    /** 迁移旧角色关系到新身份，成功后删除旧角色，避免角色管理里继续出现歧义项。 */
+    private void migrateLegacyRole(String legacyCode, List<String> targetCodes) {
+        SysRole legacy = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, legacyCode));
+        if (legacy == null) {
+            return;
+        }
+        List<SysUserRole> relations = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getRoleId, legacy.getId()));
+        for (SysUserRole relation : relations) {
+            for (String target : targetCodes) {
+                ensureUserRole(relation.getUserId(), target);
+            }
+        }
+        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getRoleId, legacy.getId()));
+        roleMapper.deleteById(legacy.getId());
+    }
+
+    /** 各明确身份提供一个初始账号；已有账号只补角色，不重置其密码。 */
+    private void initInitialUsers() {
+        String[][] accounts = {
+                {"editor_history", "历史板块编辑员", "SECTION_EDITOR", "HISTORY"},
+                {"editor_full", "全板块编辑员", "FULL_EDITOR", ""},
+                {"library_editor", "资料库编辑员", "LIB_EDITOR", ""},
+                {"auditor_internal", "内部审核管理员", "INTERNAL_AUDITOR", ""},
+                {"auditor_external", "外部审核管理员", "EXTERNAL_AUDITOR", ""},
+                {"viewer", "普通用户", "VIEWER", ""}
+        };
+        for (String[] account : accounts) {
+            SysUser user = userMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                    .eq(SysUser::getUsername, account[0]));
+            if (user == null) {
+                user = new SysUser();
+                user.setUsername(account[0]);
+                user.setPassword(passwordEncoder.encode("12345678"));
+                user.setNickname(account[1]);
+                user.setStatus(1);
+                userMapper.insert(user);
+            }
+            ensureUserRole(user.getId(), account[2]);
+            if (StringUtils.hasText(account[3])) {
+                ensureUserSection(user.getId(), account[3]);
+            }
+        }
+    }
+
+    private void ensureUserRole(Long userId, String roleCode) {
+        SysRole role = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, roleCode));
+        if (role == null) {
+            return;
+        }
+        Long count = userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
+                .eq(SysUserRole::getUserId, userId).eq(SysUserRole::getRoleId, role.getId()));
+        if (count == null || count == 0) {
+            SysUserRole relation = new SysUserRole();
+            relation.setUserId(userId);
+            relation.setRoleId(role.getId());
+            userRoleMapper.insert(relation);
+        }
+    }
+
+    private void ensureUserSection(Long userId, String sectionCode) {
+        Long count = userSectionMapper.selectCount(new LambdaQueryWrapper<SysUserSection>()
+                .eq(SysUserSection::getUserId, userId).eq(SysUserSection::getSectionCode, sectionCode));
+        if (count == null || count == 0) {
+            SysUserSection relation = new SysUserSection();
+            relation.setUserId(userId);
+            relation.setSectionCode(sectionCode);
+            userSectionMapper.insert(relation);
+        }
     }
 
     private SysRole buildRole(String code, String name, String description) {
@@ -147,7 +312,7 @@ public class DataInitializer implements CommandLineRunner {
             userRole.setRoleId(adminRole.getId());
             userRoleMapper.insert(userRole);
         }
-        log.info("初始化管理员账号完成: admin/admin123");
+        log.info("初始化管理员账号完成");
     }
 
     /** 初始化内容板块: 板块表为空才插入(幂等), 共七大板块, 按 sort 控制展示顺序 */
@@ -170,9 +335,21 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private SecSection buildSection(String code, String name, int sort) {
+        Map<String, String> intros = Map.of(
+                "HISTORY", "百年学府的岁月足迹，从创校到今天的办学历程",
+                "TEACHER", "一代代教书育人者，立德树人的师者群像",
+                "MORAL", "党建引领，德育为先，培根铸魂的育人实践",
+                "ACHIEVEMENT", "桃李芬芳，硕果累累，学校发展的辉煌成就",
+                "CULTURE", "丰富多彩的校园生活，浸润心灵的文化氛围",
+                "ALUMNI", "遍布四海的校友英才，母校永远的骄傲",
+                "FUTURE", "面向未来的宏伟蓝图，续写新的百年华章");
+        Map<String, String> icons = Map.of("HISTORY", "⛩", "TEACHER", "✒", "MORAL", "✦",
+                "ACHIEVEMENT", "❖", "CULTURE", "❀", "ALUMNI", "✧", "FUTURE", "☀");
         SecSection section = new SecSection();
         section.setCode(code);
         section.setName(name);
+        section.setIcon(icons.get(code));
+        section.setIntro(intros.get(code));
         section.setSort(sort);
         section.setStatus(1);
         return section;
@@ -269,12 +446,8 @@ public class DataInitializer implements CommandLineRunner {
         log.info("初始化AI探查来源完成: 共2个");
     }
 
-    /** 初始化收资清单: 清单表为空且默认项目存在时(幂等), 为默认项目各板块预置标准收资项 */
+    /** 幂等补齐默认项目的标准收资项，已有清单也能在升级后获得“大事记”等新增项目。 */
     private void initCollectItems() {
-        Long count = collectItemMapper.selectCount(null);
-        if (count != null && count > 0) {
-            return;
-        }
         PmProject project = projectMapper.selectOne(new LambdaQueryWrapper<PmProject>()
                 .orderByAsc(PmProject::getId).last("LIMIT 1"));
         if (project == null) {
@@ -287,10 +460,18 @@ public class DataInitializer implements CommandLineRunner {
         sectionItems.put("ACHIEVEMENT", List.of("历年高考成绩", "竞赛获奖名录", "集体荣誉文件"));
         sectionItems.put("CULTURE", List.of("校园活动影像", "社团资料", "文化节记录"));
         sectionItems.put("ALUMNI", List.of("校友名录", "杰出校友事迹", "校友捐赠记录"));
+        sectionItems.put("EVENT", List.of("重大事件文件", "事件时间线索", "事件人物名录", "事件影像资料", "公开报道存档"));
         sectionItems.put("FUTURE", List.of("发展规划文件", "二期建设方案"));
         int total = 0;
         for (Map.Entry<String, List<String>> entry : sectionItems.entrySet()) {
             for (String itemName : entry.getValue()) {
+                Long exists = collectItemMapper.selectCount(new LambdaQueryWrapper<PmCollectItem>()
+                        .eq(PmCollectItem::getProjectId, project.getId())
+                        .eq(PmCollectItem::getSectionCode, entry.getKey())
+                        .eq(PmCollectItem::getItemName, itemName));
+                if (exists != null && exists > 0) {
+                    continue;
+                }
                 PmCollectItem item = new PmCollectItem();
                 item.setProjectId(project.getId());
                 item.setSectionCode(entry.getKey());
@@ -301,7 +482,28 @@ public class DataInitializer implements CommandLineRunner {
                 total++;
             }
         }
-        log.info("初始化收资清单完成: 默认项目[{}]共{}条收资项", project.getName(), total);
+        if (total > 0) {
+            log.info("标准收资清单升级完成: 默认项目[{}]新增{}条收资项", project.getName(), total);
+        }
+    }
+
+    /** 兼容已有数据库：补齐方案设计全过程事件台账。 */
+    private void initOutlineEventTable() {
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS pm_outline_event (
+                    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+                    outline_id BIGINT NOT NULL COMMENT '纲要版本ID',
+                    project_id BIGINT NOT NULL COMMENT '项目ID',
+                    event_type VARCHAR(32) NOT NULL COMMENT '事件类型',
+                    title VARCHAR(255) NOT NULL COMMENT '事件标题',
+                    description TEXT DEFAULT NULL COMMENT '事件详情',
+                    operator_id BIGINT DEFAULT NULL COMMENT '操作人ID',
+                    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+                    PRIMARY KEY (id),
+                    KEY idx_outline_time (outline_id, create_time),
+                    KEY idx_project (project_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='方案设计过程事件表'
+                """);
     }
 
     private void insertSource(String sectionCode, String sourceName, String sourceUrl) {

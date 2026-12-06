@@ -37,3 +37,10 @@ xsg:
     daily-cron: "0 20 3 * * ?"
     # 每月全量备份 cron（六字段：秒 分 时 日 月 周），每月 1 号凌晨 03:40 触发
     monthly-cron: "0 40 3 1 * ?"
+  # 生产环境通过环境变量注入，不在仓库保存云端密钥；五项全部配置后才启用
+  cloud:
+    endpoint: ${XSG_CLOUD_ENDPOINT:}
+    bucket: ${XSG_CLOUD_BUCKET:}
+    region: ${XSG_CLOUD_REGION:}
+    access-key: ${XSG_CLOUD_ACCESS_KEY:}
+    secret-key: ${XSG_CLOUD_SECRET_KEY:}

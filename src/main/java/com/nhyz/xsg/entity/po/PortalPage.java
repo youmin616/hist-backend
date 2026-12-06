@@ -28,6 +28,9 @@ public class PortalPage {
     /** 页面区块JSON（blocks_json） */
     private String blocksJson;
 
+    /** 多终端配置JSON：PC/手机/平板/LED/触控屏各自的列数、字号、间距与启用状态（device_config_json） */
+    private String deviceConfigJson;
+
     /** 状态(DRAFT草稿/PUBLISHED已发布/OFFLINE已下架)（status） */
     private String status;
 

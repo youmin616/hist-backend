@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 收资清单列表项视图(含板块名称)
+ * 收资清单列表项视图(含板块、关联资料与内容状态)
  */
 @Data
 public class CollectItemVO {
@@ -21,6 +21,24 @@ public class CollectItemVO {
 
     /** 板块名称(联 sec_section) */
     private String sectionName;
+
+    /** 已关联的资料ID */
+    private Long materialId;
+
+    /** 资料标题(联 lib_material) */
+    private String materialTitle;
+
+    /** 资料文件访问URL(联 sys_file) */
+    private String fileUrl;
+
+    /** 资料自身状态(联 lib_material) */
+    private String materialStatus;
+
+    /** 关联板块内容ID；无可靠匹配时为空 */
+    private Long contentId;
+
+    /** 关联板块内容真实审核状态；无关联内容时为空 */
+    private String contentStatus;
 
     /** 收资项名称（item_name） */
     private String itemName;

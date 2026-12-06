@@ -14,12 +14,13 @@ public interface PmWorkLogService extends IService<PmWorkLog> {
     /**
      * 分页查询工作日志, 返回回填任务名称/用户昵称的 VO
      *
-     * @param taskId  任务ID过滤, 可空
-     * @param current 页码, 从 1 开始
-     * @param size    每页条数
+     * @param projectId 项目ID, 必填
+     * @param taskId    本项目任务ID过滤, 可空
+     * @param current   页码, 从 1 开始
+     * @param size      每页条数
      * @return 工作日志 VO 分页结果, 按 id 倒序
      */
-    Page<WorkLogVO> pageQuery(Long taskId, long current, long size);
+    Page<WorkLogVO> pageQuery(Long projectId, Long taskId, long current, long size, String scope);
 
     /**
      * 登记工作日志(记录人取当前登录用户, 未传日期默认当天)
@@ -30,10 +31,10 @@ public interface PmWorkLogService extends IService<PmWorkLog> {
     void createWorkLog(WorkLogSaveDTO dto);
 
     /**
-     * 删除工作日志(仅本人或 ADMIN 可删)
+     * 删除工作日志(项目成员中仅本人可删)
      *
      * @param id 日志ID
-     * @throws BizException 日志不存在 / 非本人且非管理员
+     * @throws BizException 日志不存在 / 非本人
      */
     void deleteWorkLog(Long id);
 }

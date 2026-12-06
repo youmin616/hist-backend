@@ -36,7 +36,7 @@ public class OpLogAspect {
 
     /**
      * 环绕通知: 方法执行前构建日志骨架, 执行后按结果标记 status（1成功/0失败）,
-     * finally 中统一统计耗时并落库, 业务异常照常向外抛出。
+     * finally 中统一统计耗时，由日志服务串行计算SHA256哈希链并落库，业务异常照常向外抛出。
      */
     @Around("@annotation(opLog)")
     public Object around(ProceedingJoinPoint joinPoint, OpLog opLog) throws Throwable {
@@ -53,7 +53,7 @@ public class OpLogAspect {
         } finally {
             operationLog.setCostMs(System.currentTimeMillis() - start);
             try {
-                operationLogService.save(operationLog);
+                operationLogService.saveWithHash(operationLog);
             } catch (Exception ex) {
                 log.error("记录操作日志失败", ex);
             }

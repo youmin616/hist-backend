@@ -17,6 +17,7 @@ dist/
 # Runtime
 uploads/
 logs/
+backups/
 *.log
 
 # OS

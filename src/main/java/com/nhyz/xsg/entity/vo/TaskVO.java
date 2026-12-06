@@ -32,6 +32,27 @@ public class TaskVO {
     /** 负责人昵称(联 sys_user) */
     private String assigneeName;
 
+    /** 发布人ID（publisher_id），用于前端区分执行视图与发布视图 */
+    private Long publisherId;
+
+    /** 发布人昵称(联 sys_user) */
+    private String publisherName;
+
+    /** 任务清单JSON：[{name,weight,done,date}]，执行人勾选后由后端计算进度 */
+    private String checklistJson;
+
+    /** 最新执行说明（execution_note） */
+    private String executionNote;
+
+    /** 执行凭证JSON：[{fileId,name,url}]（evidence_json） */
+    private String evidenceJson;
+
+    /** 实际开始时间（started_at） */
+    private LocalDateTime startedAt;
+
+    /** 实际完成时间（completed_at） */
+    private LocalDateTime completedAt;
+
     /** 开始日期（start_date） */
     private LocalDate startDate;
 

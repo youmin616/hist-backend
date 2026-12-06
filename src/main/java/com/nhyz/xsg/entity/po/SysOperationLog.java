@@ -51,6 +51,12 @@ public class SysOperationLog {
     /** 异常信息（error_msg） */
     private String errorMsg;
 
+    /** 上一条链内日志的SHA256；首条或历史日志为空（prev_hash） */
+    private String prevHash;
+
+    /** 本日志内容的SHA256；历史空值表示未纳入链（log_hash） */
+    private String logHash;
+
     /** 创建时间（create_time） */
     private LocalDateTime createTime;
 }

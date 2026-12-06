@@ -13,12 +13,12 @@ import java.util.List;
 public interface PmCollectItemService extends IService<PmCollectItem> {
 
     /**
-     * 按项目查询收资清单(可按板块/状态过滤, 回填板块名称)
+     * 按项目查询收资清单(可按板块/状态过滤, 回填板块、资料及真实内容状态)
      */
     List<CollectItemVO> listItems(Long projectId, String sectionCode, String status);
 
     /**
-     * 新增收资项(默认 MISSING)
+     * 新增收资项(未关联资料时默认 MISSING，关联资料后为 COLLECTED)
      *
      * @throws BizException 项目/名称为空时抛出
      */

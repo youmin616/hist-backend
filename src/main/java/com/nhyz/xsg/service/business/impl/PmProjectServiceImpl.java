@@ -47,10 +47,16 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
     private final PmOutlineDocMapper outlineDocMapper;
     private final PmWorkLogMapper workLogMapper;
     private final PmProjectMemberMapper memberMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     @Override
     public PmProject current() {
+        List<Long> visibleProjectIds = accessService.visibleProjectIds();
+        if (visibleProjectIds.isEmpty()) {
+            return null;
+        }
         List<PmProject> list = list(new LambdaQueryWrapper<PmProject>()
+                .in(PmProject::getId, visibleProjectIds)
                 .orderByAsc(PmProject::getId)
                 .last("LIMIT 1"));
         return list.isEmpty() ? null : list.get(0);
@@ -58,7 +64,14 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
 
     @Override
     public Page<ProjectPageVO> pageQuery(long current, long size, String name, String status) {
+        List<Long> visibleProjectIds = accessService.visibleProjectIds();
+        if (visibleProjectIds.isEmpty()) {
+            Page<ProjectPageVO> empty = new Page<>(current, size, 0);
+            empty.setRecords(List.of());
+            return empty;
+        }
         Page<PmProject> page = page(new Page<>(current, size), new LambdaQueryWrapper<PmProject>()
+                .in(PmProject::getId, visibleProjectIds)
                 .like(StringUtils.hasText(name), PmProject::getName, name)
                 .eq(StringUtils.hasText(status), PmProject::getStatus, status)
                 .orderByDesc(PmProject::getId));
@@ -107,10 +120,12 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
         if (project == null) {
             throw new BizException("项目不存在");
         }
+        accessService.requireMember(id);
         return project;
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void createProject(PmProject project) {
         if (!StringUtils.hasText(project.getName())) {
             throw new BizException("项目名称不能为空");
@@ -120,6 +135,14 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
             project.setStatus(PmProject.STATUS_PLANNING);
         }
         save(project);
+        // 创建者自动成为初始项目负责人，拥有全部项目权限。
+        PmProjectMember creator = new PmProjectMember();
+        creator.setProjectId(project.getId());
+        creator.setUserId(SecurityUtil.getUserId());
+        creator.setDuty(PmProjectMember.DUTY_DIRECTOR);
+        creator.setPermission("BUDGET,OUTLINE,TASK,REVIEW");
+        creator.setRemark("项目创建者、初始项目负责人");
+        memberMapper.insert(creator);
     }
 
     @Override
@@ -131,6 +154,7 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
         if (exist == null) {
             throw new BizException("项目不存在");
         }
+        accessService.requireDirector(exist.getId());
         updateById(project);
     }
 
@@ -140,6 +164,7 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
         if (project == null) {
             throw new BizException("项目不存在");
         }
+        accessService.requireDirector(id);
         // 存在任何子数据(预算科目/任务/纲要/工作日志)时禁止删除, 防止产生孤儿数据
         Long budgetItems = budgetItemService.count(new LambdaQueryWrapper<PmBudgetItem>()
                 .eq(PmBudgetItem::getProjectId, id));
@@ -194,20 +219,8 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
             throw new BizException("非法的预算审批状态: " + status);
         }
         PmProject project = detail(id);
-        boolean admin = SecurityUtil.hasRole("ADMIN");
-        // 提交审批: 项目负责人或管理员; 审批通过/退回: 仅管理员(校领导)
-        if (!admin) {
-            if (!"SUBMITTED".equals(status)) {
-                throw new BizException(403, "预算审批通过/退回仅管理员(校领导)可操作");
-            }
-            Long count = memberMapper.selectCount(new LambdaQueryWrapper<PmProjectMember>()
-                    .eq(PmProjectMember::getProjectId, id)
-                    .eq(PmProjectMember::getUserId, SecurityUtil.getUserId())
-                    .eq(PmProjectMember::getDuty, "DIRECTOR"));
-            if (count == null || count == 0) {
-                throw new BizException(403, "仅项目负责人可提交预算审批");
-            }
-        }
+        String required = "SUBMITTED".equals(status) ? "BUDGET" : "REVIEW";
+        accessService.requirePermission(id, required);
         project.setBudgetStatus(status);
         updateById(project);
     }

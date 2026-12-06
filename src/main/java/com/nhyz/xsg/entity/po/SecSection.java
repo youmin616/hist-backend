@@ -22,6 +22,12 @@ public class SecSection {
     /** 板块名称（name） */
     private String name;
 
+    /** 板块图标(emoji)（icon） */
+    private String icon;
+
+    /** 展馆导览中的板块简介（intro） */
+    private String intro;
+
     /** 排序（sort） */
     private Integer sort;
 

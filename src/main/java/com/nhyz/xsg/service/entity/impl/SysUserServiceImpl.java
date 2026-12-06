@@ -9,6 +9,7 @@ import com.nhyz.xsg.entity.dto.UserSaveDTO;
 import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.entity.po.SysUserRole;
 import com.nhyz.xsg.entity.po.SysUserSection;
+import com.nhyz.xsg.mapper.SysRoleMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.mapper.SysUserRoleMapper;
 import com.nhyz.xsg.mapper.SysUserSectionMapper;
@@ -39,6 +40,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     private final SysUserRoleMapper userRoleMapper;
     private final SysUserSectionMapper userSectionMapper;
+    private final SysRoleMapper roleMapper;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -222,6 +224,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         Map<Long, List<Long>> roleIdMap = relations.stream().collect(Collectors.groupingBy(
                 SysUserRole::getUserId,
                 Collectors.mapping(SysUserRole::getRoleId, Collectors.toList())));
+        List<Long> roleIds = relations.stream().map(SysUserRole::getRoleId).distinct().toList();
+        Map<Long, com.nhyz.xsg.entity.po.SysRole> roleMap = roleIds.isEmpty() ? Map.of()
+                : roleMapper.selectBatchIds(roleIds).stream().collect(Collectors.toMap(
+                        com.nhyz.xsg.entity.po.SysRole::getId, java.util.function.Function.identity()));
         List<SysUserSection> sections = userSectionMapper.selectList(
                 new LambdaQueryWrapper<SysUserSection>().in(SysUserSection::getUserId, userIds));
         Map<Long, List<String>> sectionMap = sections.stream().collect(Collectors.groupingBy(
@@ -229,6 +235,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 Collectors.mapping(SysUserSection::getSectionCode, Collectors.toList())));
         for (SysUser user : users) {
             user.setRoleIds(roleIdMap.getOrDefault(user.getId(), Collections.emptyList()));
+            user.setRoles(user.getRoleIds().stream().map(roleMap::get).filter(java.util.Objects::nonNull).toList());
             user.setSectionCodes(sectionMap.getOrDefault(user.getId(), Collections.emptyList()));
         }
     }

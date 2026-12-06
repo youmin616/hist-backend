@@ -72,4 +72,12 @@ public interface StatService {
      * @return {byUser:[{userName,count}], byMonth:[{month,count}]}
      */
     Map<String, Object> updateStats(String startDate, String endDate);
+
+    /**
+     * 指定板块统计（总访问量/今日访问量/已发布内容数）
+     *
+     * @param sectionCode 板块编码
+     * @return {totalVisit,todayVisit,contentCount}
+     */
+    Map<String, Object> sectionStats(String sectionCode);
 }

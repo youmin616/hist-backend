@@ -1,5 +1,6 @@
 package com.nhyz.xsg.entity.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -54,6 +55,10 @@ public class ContentVO {
 
     /** 审核意见（audit_remark） */
     private String auditRemark;
+
+    /** 敏感内容标记，公开接口返回时置空 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer sensitiveFlag;
 
     /** 创建时间（create_time） */
     private LocalDateTime createTime;

@@ -19,4 +19,16 @@ public class CollectResultVO {
 
     /** 敏感词过滤条数 */
     private Integer filtered;
+
+    /** 启用来源总数 */
+    private Integer sourceCount;
+
+    /** 抓取成功来源数 */
+    private Integer sourceSucceeded;
+
+    /** 抓取失败来源数 */
+    private Integer sourceFailed;
+
+    /** 本次运行摘要或失败原因 */
+    private String message;
 }

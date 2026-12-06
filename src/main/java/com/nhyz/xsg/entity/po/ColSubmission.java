@@ -54,6 +54,12 @@ public class ColSubmission {
     /** 审核意见（audit_remark） */
     private String auditRemark;
 
+    /** 敏感内容标记: 1命中 0未命中（sensitive_flag） */
+    private Integer sensitiveFlag;
+
+    /** 命中词，逗号分隔，仅限后台详情展示（hit_words） */
+    private String hitWords;
+
     /** 捐赠人信息（donor_info） */
     private String donorInfo;
 

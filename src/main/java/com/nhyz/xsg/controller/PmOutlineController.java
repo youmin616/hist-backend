@@ -39,6 +39,7 @@ public class PmOutlineController {
     private final PmOutlineDocService outlineDocService;
     private final PmOutlineReviewService outlineReviewService;
     private final PmOutlineFileService outlineFileService;
+    private final com.nhyz.xsg.service.entity.PmOutlineEventService outlineEventService;
 
     /**
      * 查询纲要版本列表（GET /pm/outline/list，需登录）<br>
@@ -64,9 +65,8 @@ public class PmOutlineController {
      */
     @PostMapping
     @OpLog(value = "保存纲要新版本", module = "纲要管理")
-    public R<Void> create(@Valid @RequestBody OutlineSaveDTO dto) {
-        outlineDocService.saveNewVersion(dto);
-        return R.ok();
+    public R<Long> create(@Valid @RequestBody OutlineSaveDTO dto) {
+        return R.ok(outlineDocService.saveNewVersion(dto));
     }
 
     /**
@@ -102,6 +102,12 @@ public class PmOutlineController {
         return R.ok();
     }
 
+    /** 方案设计全过程事件台账（GET /pm/outline/{id}/timeline，需登录且为项目成员）。 */
+    @GetMapping("/{id}/timeline")
+    public R<List<com.nhyz.xsg.entity.po.PmOutlineEvent>> timeline(@PathVariable Long id) {
+        return R.ok(outlineEventService.listByOutline(id));
+    }
+
     /**
      * 纲要评审意见列表（GET /pm/outline/{id}/reviews，需登录）<br>
      * 时间倒序，评审人昵称已回填。
@@ -133,7 +139,7 @@ public class PmOutlineController {
 
     /**
      * 新增纲要附件（POST /pm/outline/file，需登录）<br>
-     * 参数 body：outlineId/fileId/fileKind(PLAN方案文件/EFFECT效果图/DESC说明文档)。
+     * 参数 body：outlineId/fileId/fileKind(PLAN方案文件/EFFECT效果图/DESC说明文档/CONSTRUCTION施工图)。
      */
     @PostMapping("/file")
     @OpLog(value = "新增纲要附件", module = "纲要管理")

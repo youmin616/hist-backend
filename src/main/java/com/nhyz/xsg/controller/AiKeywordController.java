@@ -33,6 +33,7 @@ public class AiKeywordController extends AiBaseController {
      */
     @GetMapping("/list")
     public R<List<AiKeyword>> list(@RequestParam(required = false) String sectionCode) {
+        requireAdmin();
         return R.ok(keywordService.listBySection(sectionCode));
     }
 

@@ -28,7 +28,8 @@ public class LibMaterial {
     /** 描述（description） */
     private String description;
 
-    /** 文件ID(sys_file)（file_id） */
+    /** 文件ID(sys_file)；编辑时显式传 null 表示移除附件（file_id） */
+    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
     private Long fileId;
 
     /** 标签(逗号分隔)（tags） */
@@ -39,6 +40,10 @@ public class LibMaterial {
 
     /** 校庆届别(仅校庆分类使用, 如"90周年")（edition） */
     private String edition;
+
+    /** 校庆资料类型: VIDEO影像/DOC文稿/GUEST嘉宾/ACTIVITY活动/RETURN校友返校（anniversary_type） */
+    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
+    private String anniversaryType;
 
     /** 来源（source） */
     private String source;

@@ -17,9 +17,15 @@ import com.nhyz.xsg.entity.po.SecSection;
 import com.nhyz.xsg.mapper.SecSectionMapper;
 import com.nhyz.xsg.entity.po.SecContent;
 import com.nhyz.xsg.entity.po.SecContentVersion;
+import com.nhyz.xsg.entity.po.PmProjectMember;
+import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.entity.vo.PmProjectMemberVO;
 import com.nhyz.xsg.mapper.SecContentMapper;
 import com.nhyz.xsg.mapper.SecContentVersionMapper;
+import com.nhyz.xsg.mapper.PmProjectMemberMapper;
+import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.business.SensitiveContentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -52,10 +58,18 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             "ALUMNI", "人物",
             "FUTURE", "文档");
 
+    /** AI 素材统一归属默认校史馆项目。 */
+    private static final long DEFAULT_PROJECT_ID = 1L;
+
     private final SecSectionMapper sectionMapper;
     private final LibMaterialMapper libMaterialMapper;
     private final SecContentMapper contentMapper;
     private final SecContentVersionMapper contentVersionMapper;
+    private final PmProjectMemberMapper projectMemberMapper;
+    private final SysUserMapper sysUserMapper;
+    private final com.nhyz.xsg.mapper.SysFileMapper sysFileMapper;
+    private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
+    private final com.nhyz.xsg.service.business.SensitiveContentService sensitiveContentService;
 
     @Override
     public Page<AiMaterialVO> pageQuery(long current, long size, String sectionCode, String status, String title) {
@@ -71,6 +85,12 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         Map<String, SecSection> sectionMap = codes.isEmpty() ? Map.of()
                 : sectionMapper.selectList(new LambdaQueryWrapper<SecSection>().in(SecSection::getCode, codes))
                         .stream().collect(Collectors.toMap(SecSection::getCode, Function.identity()));
+        // 批量回填负责人昵称，避免列表逐条查询用户。
+        List<Long> assigneeIds = records.stream().map(AiMaterial::getAssigneeId)
+                .filter(id -> id != null).distinct().toList();
+        Map<Long, SysUser> assigneeMap = assigneeIds.isEmpty() ? Map.of()
+                : sysUserMapper.selectBatchIds(assigneeIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId, Function.identity()));
 
         Page<AiMaterialVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         voPage.setRecords(records.stream().map(m -> {
@@ -78,6 +98,8 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             BeanUtils.copyProperties(m, vo);
             SecSection section = sectionMap.get(m.getSectionCode());
             vo.setSectionName(section != null ? section.getName() : null);
+            SysUser assignee = assigneeMap.get(m.getAssigneeId());
+            vo.setAssigneeNickname(assignee != null ? assignee.getNickname() : null);
             return vo;
         }).toList());
         return voPage;
@@ -107,16 +129,32 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             material.setStatus(AiMaterial.STATUS_ADOPTED);
             material.setAuditRemark(dto.getAuditRemark());
             updateById(material);
-            // 同步写入资料库: 分类按板块映射, 未配置的板块兜底为"文档"
+            // 同步写入资料库；默认文档板块如上传的是图片/视频原件，则按真实附件类型归档。
+            String category = SECTION_CATEGORY_MAP.getOrDefault(material.getSectionCode(), "文档");
+            if ("文档".equals(category) && material.getFileId() != null) {
+                com.nhyz.xsg.entity.po.SysFile original = sysFileMapper.selectById(material.getFileId());
+                String contentType = original == null || original.getContentType() == null
+                        ? "" : original.getContentType().toLowerCase();
+                if (contentType.startsWith("image/")) {
+                    category = "图片";
+                } else if (contentType.startsWith("video/")) {
+                    category = "视频";
+                }
+            }
             LibMaterial lib = new LibMaterial();
-            lib.setCategory(SECTION_CATEGORY_MAP.getOrDefault(material.getSectionCode(), "文档"));
+            lib.setCategory(category);
             lib.setTitle(material.getTitle());
             lib.setDescription(material.getSummary());
             lib.setTags(material.getAiTags());
+            lib.setYear(StringUtils.hasText(material.getYears())
+                    ? material.getYears().split(",")[0] : null);
+            lib.setFileId(material.getFileId());
             lib.setSource(material.getSourceName());
             lib.setSourceType("AI采集");
             lib.setStatus("ENABLED");
+            standardizationService.validate(lib.getFileId(), lib.getCategory());
             libMaterialMapper.insert(lib);
+            standardizationService.standardize(lib.getFileId(), lib.getCategory(), lib.getYear(), lib.getId());
         } else if ("DISCARD".equals(dto.getAction())) {
             material.setStatus(AiMaterial.STATUS_DISCARDED);
             material.setAuditRemark(dto.getAuditRemark());
@@ -134,6 +172,9 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         if (!SecurityUtil.hasSection(material.getSectionCode())) {
             throw new BizException(403, "无该板块操作权限");
         }
+        if (material.getContentId() != null) {
+            return material.getContentId();
+        }
         SecSection section = sectionMapper.selectOne(
                 new LambdaQueryWrapper<SecSection>().eq(SecSection::getCode, material.getSectionCode()));
         if (section == null) {
@@ -149,6 +190,9 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         content.setIsTop(0);
         content.setStatus(SecContent.STATUS_DRAFT);
         content.setCreatorId(SecurityUtil.getUserId());
+        SensitiveContentService.ScanResult scan = sensitiveContentService.scan(content.getTitle(), content.getContent());
+        content.setSensitiveFlag(scan.hit() ? 1 : 0);
+        content.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
         contentMapper.insert(content);
         // 版本 V1
         SecContentVersion version = new SecContentVersion();
@@ -159,12 +203,84 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         version.setRemark("创建");
         version.setOperatorId(SecurityUtil.getUserId());
         contentVersionMapper.insert(version);
-        // PENDING 顺带置 ADOPTED
+        material.setContentId(content.getId());
         if (AiMaterial.STATUS_PENDING.equals(material.getStatus())) {
             material.setStatus(AiMaterial.STATUS_ADOPTED);
-            updateById(material);
         }
+        updateById(material);
         return content.getId();
+    }
+
+    @Override
+    public void autoAssign(AiMaterial material) {
+        // 板块专项负责人优先，其后依次兜底资料负责人、总负责人。
+        PmProjectMember member = StringUtils.hasText(material.getSectionCode())
+                ? findDefaultMember(PmProjectMember.DUTY_SECTION, material.getSectionCode()) : null;
+        if (member == null) {
+            member = findDefaultMember(PmProjectMember.DUTY_DATA, null);
+        }
+        if (member == null) {
+            member = findDefaultMember(PmProjectMember.DUTY_DIRECTOR, null);
+        }
+        if (member != null) {
+            material.setAssigneeId(member.getUserId());
+            material.setAssignedAt(LocalDateTime.now());
+        }
+    }
+
+    @Override
+    @Transactional
+    public void assign(Long id, Long assigneeId) {
+        requireAssignRole();
+        if (assigneeId == null) {
+            throw new BizException("被改派人不能为空");
+        }
+        AiMaterial material = detail(id);
+        Long memberCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<PmProjectMember>()
+                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
+                .eq(PmProjectMember::getUserId, assigneeId));
+        if (memberCount == null || memberCount == 0) {
+            throw new BizException("被改派人必须是默认校史馆项目成员");
+        }
+        material.setAssigneeId(assigneeId);
+        material.setAssignedAt(LocalDateTime.now());
+        updateById(material);
+    }
+
+    @Override
+    public List<PmProjectMemberVO> assigneeOptions() {
+        requireAssignRole();
+        List<PmProjectMember> members = projectMemberMapper.selectList(new LambdaQueryWrapper<PmProjectMember>()
+                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
+                .orderByAsc(PmProjectMember::getId));
+        if (members.isEmpty()) {
+            return List.of();
+        }
+        List<Long> userIds = members.stream().map(PmProjectMember::getUserId).distinct().toList();
+        Map<Long, SysUser> userMap = sysUserMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return members.stream().map(member -> {
+            PmProjectMemberVO vo = new PmProjectMemberVO();
+            BeanUtils.copyProperties(member, vo);
+            SysUser user = userMap.get(member.getUserId());
+            vo.setUserName(user != null ? user.getNickname() : null);
+            return vo;
+        }).toList();
+    }
+
+    private PmProjectMember findDefaultMember(String duty, String sectionCode) {
+        return projectMemberMapper.selectOne(new LambdaQueryWrapper<PmProjectMember>()
+                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
+                .eq(PmProjectMember::getDuty, duty)
+                .eq(StringUtils.hasText(sectionCode), PmProjectMember::getSectionCode, sectionCode)
+                .orderByAsc(PmProjectMember::getId)
+                .last("LIMIT 1"));
+    }
+
+    private void requireAssignRole() {
+        if (!SecurityUtil.hasRole("ADMIN") && !SecurityUtil.hasRole("FULL_EDITOR")) {
+            throw new BizException(403, "仅超级管理员或全板块编辑员可分派素材负责人");
+        }
     }
 
     @Override

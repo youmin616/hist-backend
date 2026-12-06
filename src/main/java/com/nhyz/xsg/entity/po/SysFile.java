@@ -42,6 +42,15 @@ public class SysFile {
     /** 上传人ID（uploader_id） */
     private Long uploaderId;
 
+    /** 文件内容 SHA-256 摘要，用于完整性校验（file_hash） */
+    private String fileHash;
+
+    /** S3 兼容云存储对象键；为空表示仅本地保存（cloud_key） */
+    private String cloudKey;
+
+    /** 云镜像状态: LOCAL未配置/SUCCESS成功/FAIL失败（cloud_status） */
+    private String cloudStatus;
+
     /** 创建时间（create_time） */
     private LocalDateTime createTime;
 }

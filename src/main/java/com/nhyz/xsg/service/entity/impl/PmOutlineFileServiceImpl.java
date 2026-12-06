@@ -29,9 +29,16 @@ public class PmOutlineFileServiceImpl extends ServiceImpl<PmOutlineFileMapper, P
 
     private final PmOutlineDocMapper outlineDocMapper;
     private final SysFileMapper sysFileMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
+    private final com.nhyz.xsg.service.entity.PmOutlineEventService eventService;
 
     @Override
     public List<OutlineFileVO> listByOutline(Long outlineId) {
+        PmOutlineDoc doc = outlineDocMapper.selectById(outlineId);
+        if (doc == null) {
+            throw new BizException("纲要文档不存在");
+        }
+        accessService.requireMember(doc.getProjectId());
         List<PmOutlineFile> files = list(new LambdaQueryWrapper<PmOutlineFile>()
                 .eq(PmOutlineFile::getOutlineId, outlineId)
                 .orderByAsc(PmOutlineFile::getId));
@@ -63,6 +70,10 @@ public class PmOutlineFileServiceImpl extends ServiceImpl<PmOutlineFileMapper, P
         if (doc == null) {
             throw new BizException("纲要文档不存在");
         }
+        accessService.requirePermission(doc.getProjectId(), "OUTLINE");
+        if (!List.of("PLAN", "EFFECT", "DESC", "CONSTRUCTION").contains(fileKind)) {
+            throw new BizException("附件类型仅支持 PLAN/EFFECT/DESC/CONSTRUCTION");
+        }
         if (sysFileMapper.selectById(fileId) == null) {
             throw new BizException("文件不存在");
         }
@@ -71,13 +82,21 @@ public class PmOutlineFileServiceImpl extends ServiceImpl<PmOutlineFileMapper, P
         file.setFileId(fileId);
         file.setFileKind(fileKind);
         save(file);
+        eventService.record(doc, "FILE_ADD", "上传方案附件", "类型：" + fileKind + "，文件ID：" + fileId);
     }
 
     @Override
     public void deleteFile(Long id) {
-        if (getById(id) == null) {
+        PmOutlineFile file = getById(id);
+        if (file == null) {
             throw new BizException("附件记录不存在");
         }
+        PmOutlineDoc doc = outlineDocMapper.selectById(file.getOutlineId());
+        if (doc == null) {
+            throw new BizException("纲要文档不存在");
+        }
+        accessService.requirePermission(doc.getProjectId(), "OUTLINE");
+        eventService.record(doc, "FILE_DELETE", "删除方案附件关联", "附件关联ID：" + id + "，文件ID：" + file.getFileId());
         removeById(id);
     }
 }

@@ -36,6 +36,9 @@ public class AiMaterial {
     /** 来源URL（source_url） */
     private String sourceUrl;
 
+    /** 本地原始图片或扫描件ID；采用时随资料一并入库（file_id） */
+    private Long fileId;
+
     /** 来源名称（source_name） */
     private String sourceName;
 
@@ -47,6 +50,9 @@ public class AiMaterial {
 
     /** 状态: PENDING待审/ADOPTED已采用/DISCARDED已废弃（status） */
     private String status;
+
+    /** 已生成的板块内容ID，用于防止重复转换（content_id） */
+    private Long contentId;
 
     /** 审核意见（audit_remark） */
     private String auditRemark;
@@ -62,6 +68,12 @@ public class AiMaterial {
 
     /** 采集时间（collected_at） */
     private LocalDateTime collectedAt;
+
+    /** 素材负责人用户ID（assignee_id） */
+    private Long assigneeId;
+
+    /** 最近分派时间（assigned_at） */
+    private LocalDateTime assignedAt;
 
     /** 创建时间（create_time） */
     private LocalDateTime createTime;

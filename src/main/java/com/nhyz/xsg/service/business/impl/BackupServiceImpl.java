@@ -2,40 +2,61 @@ package com.nhyz.xsg.service.business.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nhyz.xsg.entity.po.BackupRecord;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.BackupRecordMapper;
 import com.nhyz.xsg.service.business.BackupService;
+import com.nhyz.xsg.service.business.CloudStorageService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
- * 数据库备份实现: ProcessBuilder 调 mysqldump
- * <p>同步执行, 成功/失败都落一条 backup_record; 失败的残留文件会删除,
- * 记录里的 message 截断到 500 字符防止超长; 库名从 JDBC URL 解析</p>
+ * 本地 ZIP 备份实现：mysqldump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。
+ * 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRecord>
         implements BackupService {
 
-    /** 备份文件存放目录(xsg.backup.dir) */
+    private final CloudStorageService cloudStorageService;
+    private final ObjectMapper objectMapper;
+
     @Value("${xsg.backup.dir}")
     private String backupDir;
 
-    /** mysqldump 可执行文件路径(xsg.backup.mysqldump) */
     @Value("${xsg.backup.mysqldump}")
     private String mysqldump;
 
-    /** 数据源 JDBC URL(用于解析库名) */
+    @Value("${xsg.upload-dir}")
+    private String uploadDir;
+
     @Value("${spring.datasource.url}")
     private String datasourceUrl;
 
@@ -47,52 +68,133 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
 
     @Override
     public BackupRecord doBackup(String type) {
-        String fileName = "xsg_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".sql";
-        File dir = new File(backupDir);
-        if (!dir.exists() && !dir.mkdirs()) {
+        LocalDateTime now = LocalDateTime.now();
+        String timestamp = now.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        String fileName = "xsg_" + timestamp + "_" + type + ".zip";
+        Path dir = Path.of(backupDir);
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
             throw new BizException("创建备份目录失败: " + backupDir);
         }
-        File target = new File(dir, fileName);
+        Path target = dir.resolve(fileName);
+        Path sqlFile = null;
+        Path processLog = null;
 
         BackupRecord record = new BackupRecord();
         record.setFileName(fileName);
-        record.setFilePath(target.getAbsolutePath());
+        record.setFilePath(target.toAbsolutePath().toString());
         record.setBackupType(type);
+        record.setCloudStatus(BackupRecord.CLOUD_LOCAL);
         try {
             String dbName = parseDbName(datasourceUrl);
-            // 组装 mysqldump 命令:
-            // --single-transaction 保证 InnoDB 一致性快照备份不锁表;
-            // --result-file 直接落盘, 避免重定向编码问题;
-            // 密码以 -p 紧跟形式传参(不单独占一个 argv, 否则会被当成交互式提示)
-            List<String> command = List.of(
-                    mysqldump,
-                    "-u" + username,
-                    "-p" + password,
-                    "--single-transaction",
-                    "--result-file=" + target.getAbsolutePath(),
-                    dbName);
-            Process process = new ProcessBuilder(command).start();
-            // 最多等 120 秒, 超时强杀进程, 防止备份线程被大库拖死
-            boolean finished = process.waitFor(120, TimeUnit.SECONDS);
-            String stderr = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (!finished) {
-                process.destroyForcibly();
-                fail(record, target, "备份超时(120秒), 进程已终止");
-            } else if (process.exitValue() == 0 && target.exists() && target.length() > 0) {
-                // 退出码为 0 且产物非空才算成功(mysqldump 某些错误也可能返回 0)
-                record.setStatus(BackupRecord.STATUS_SUCCESS);
-                record.setFileSize(target.length());
-                record.setMessage("备份成功");
-            } else {
-                fail(record, target, "mysqldump 退出码=" + process.exitValue() + ", " + summarize(stderr));
+            sqlFile = Files.createTempFile(dir, ".mysqldump-", ".sql");
+            processLog = Files.createTempFile(dir, ".mysqldump-", ".log");
+            runMysqldump(sqlFile, processLog, dbName);
+            BackupStats stats = writeBackupZip(target, sqlFile, dbName, type, now);
+
+            record.setStatus(BackupRecord.STATUS_SUCCESS);
+            record.setFileSize(Files.size(target));
+            String cloudKey = "backups/" + now.format(DateTimeFormatter.ofPattern("yyyy/MM")) + "/" + fileName;
+            CloudStorageService.CloudUploadResult cloudResult = cloudStorageService.put(target, cloudKey);
+            record.setCloudStatus(cloudResult.status());
+            record.setCloudKey(cloudResult.key());
+            record.setMessage(limit("本地备份成功（SQL + uploads 文件 " + stats.fileCount + " 个）；"
+                    + cloudResult.message()));
+            if (BackupRecord.CLOUD_FAIL.equals(cloudResult.status())) {
+                log.warn("本地备份成功但云镜像失败: file={}, reason={}", fileName, cloudResult.message());
             }
         } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             log.error("备份执行异常", e);
-            fail(record, target, "执行异常: " + e.getMessage());
+            fail(record, target, "备份失败: " + e.getMessage());
+        } finally {
+            deletePathQuietly(sqlFile);
+            deletePathQuietly(processLog);
         }
         save(record);
-        log.info("备份完成: {} {} {}", type, record.getStatus(), record.getFileName());
+        log.info("备份完成: {} local={} cloud={} file={}", type, record.getStatus(),
+                record.getCloudStatus(), record.getFileName());
         return record;
+    }
+
+    /** mysqldump 使用一致性快照，错误输出重定向到临时日志以避免进程管道阻塞。 */
+    private void runMysqldump(Path sqlFile, Path processLog, String dbName) throws Exception {
+        List<String> command = List.of(
+                mysqldump,
+                "-u" + username,
+                "-p" + password,
+                "--single-transaction",
+                "--result-file=" + sqlFile.toAbsolutePath(),
+                dbName);
+        Process process = new ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()))
+                .start();
+        boolean finished = process.waitFor(120, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+            throw new BizException("mysqldump 备份超时(120秒)，进程已终止");
+        }
+        if (Thread.currentThread().isInterrupted()) {
+            throw new BizException("备份线程被中断");
+        }
+        String processMessage = new String(Files.readAllBytes(processLog), StandardCharsets.UTF_8);
+        if (process.exitValue() != 0) {
+            throw new BizException("mysqldump 退出码=" + process.exitValue() + ", " + summarize(processMessage));
+        }
+        if (!Files.isRegularFile(sqlFile) || Files.size(sqlFile) == 0) {
+            throw new BizException("mysqldump 未生成有效 SQL 文件, " + summarize(processMessage));
+        }
+    }
+
+    private BackupStats writeBackupZip(Path target, Path sqlFile, String dbName, String type,
+                                       LocalDateTime createdAt) throws IOException {
+        BackupStats stats = new BackupStats();
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(target))) {
+            BackupArchive archive = new BackupArchive(zos);
+            ArchivedFile sql = archive.file(sqlFile, "database/" + dbName + ".sql");
+
+            Path uploadRoot = Path.of(uploadDir);
+            if (Files.isDirectory(uploadRoot)) {
+                List<Path> files;
+                try (Stream<Path> paths = Files.walk(uploadRoot)) {
+                    files = paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+                            .sorted().toList();
+                }
+                for (Path file : files) {
+                    String relative = uploadRoot.relativize(file).toString().replace(File.separatorChar, '/');
+                    // 任一 uploads 文件读取失败则让本次本地备份失败，避免留下无校验值的部分条目。
+                    ArchivedFile archived = archive.file(file, "uploads/" + relative);
+                    stats.fileCount++;
+                    stats.fileBytes += archived.size;
+                }
+            } else {
+                stats.warnings.add("uploads 目录不存在或不是目录，本次仅备份数据库 SQL");
+            }
+
+            Map<String, Object> manifest = new LinkedHashMap<>();
+            manifest.put("backupType", type);
+            manifest.put("createdAt", createdAt.toString());
+            manifest.put("databaseName", dbName);
+            manifest.put("databaseSqlEntry", sql.entryName);
+            manifest.put("databaseSqlBytes", sql.size);
+            manifest.put("uploadsEntry", "uploads/");
+            manifest.put("uploadFileCount", stats.fileCount);
+            manifest.put("uploadFileBytes", stats.fileBytes);
+            manifest.put("warnings", stats.warnings);
+            manifest.put("checksumAlgorithm", "SHA-256");
+            manifest.put("checksumsEntry", "checksums.sha256");
+            byte[] manifestBytes = objectMapper.writerWithDefaultPrettyPrinter()
+                    .writeValueAsBytes(manifest);
+            archive.bytes("manifest.json", manifestBytes);
+            archive.bytes("checksums.sha256",
+                    (String.join("\n", archive.checksums) + "\n").getBytes(StandardCharsets.UTF_8), false);
+        }
+        return stats;
     }
 
     @Override
@@ -107,7 +209,7 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             throw new BizException("备份记录不存在");
         }
         File file = new File(record.getFilePath());
-        if (!file.exists()) {
+        if (!file.isFile()) {
             throw new BizException("备份文件已不存在: " + record.getFileName());
         }
         return file;
@@ -138,44 +240,150 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         }
     }
 
-    /** 记录失败状态并清理不完整的备份文件 */
-    private void fail(BackupRecord record, File target, String message) {
+    /** 记录本地失败并清理不完整 ZIP；未发起云上传时保持 LOCAL。 */
+    private void fail(BackupRecord record, Path target, String message) {
         record.setStatus(BackupRecord.STATUS_FAIL);
-        record.setMessage(message == null ? null
-                : message.substring(0, Math.min(message.length(), 500)));
-        deleteFileQuietly(target.getAbsolutePath());
+        record.setCloudStatus(BackupRecord.CLOUD_LOCAL);
+        record.setCloudKey(null);
+        record.setMessage(limit(message));
+        deletePathQuietly(target);
     }
 
-    /** 静默删除文件(失败仅告警, 不阻断主流程) */
     private void deleteFileQuietly(String path) {
+        deletePathQuietly(path == null ? null : Path.of(path));
+    }
+
+    private void deletePathQuietly(Path path) {
         try {
             if (path != null) {
-                File file = new File(path);
-                if (file.exists() && !file.delete()) {
-                    log.warn("删除备份文件失败: {}", path);
-                }
+                Files.deleteIfExists(path);
             }
         } catch (Exception e) {
-            log.warn("删除备份文件异常: {} {}", path, e.getMessage());
+            log.warn("删除备份临时/残留文件失败: {} {}", path, e.getMessage());
         }
     }
 
-    /** 从 JDBC URL 解析库名: 去掉协议前缀后取第一个 / 与 ? 之间的部分 */
+    /** 从 JDBC URL 解析库名: 去掉协议前缀后取第一个 / 与 ? 之间的部分。 */
     private String parseDbName(String url) {
-        // jdbc:mysql://host:port/dbName?params
         String withoutPrefix = url.substring(url.indexOf("://") + 3);
         int slash = withoutPrefix.indexOf('/');
         String afterSlash = slash >= 0 ? withoutPrefix.substring(slash + 1) : withoutPrefix;
         int question = afterSlash.indexOf('?');
-        return question >= 0 ? afterSlash.substring(0, question) : afterSlash;
+        String dbName = question >= 0 ? afterSlash.substring(0, question) : afterSlash;
+        if (dbName.isBlank()) {
+            throw new BizException("无法从数据源 URL 解析数据库名");
+        }
+        return dbName;
     }
 
-    /** stderr 压缩为单行并截 300 字, 作为失败原因摘要 */
-    private String summarize(String stderr) {
-        if (stderr == null) {
+    private String summarize(String value) {
+        if (value == null) {
             return "";
         }
-        String oneLine = stderr.replaceAll("\\s+", " ").trim();
+        String oneLine = value.replaceAll("\\s+", " ").trim();
         return oneLine.length() <= 300 ? oneLine : oneLine.substring(0, 300);
+    }
+
+    private String limit(String message) {
+        if (message == null) {
+            return null;
+        }
+        return message.length() <= 500 ? message : message.substring(0, 500);
+    }
+
+    /** 单个备份 ZIP 的条目、SHA256 与重名管理。 */
+    private static class BackupArchive {
+        private final ZipOutputStream zos;
+        private final Set<String> names = new HashSet<>();
+        private final List<String> checksums = new ArrayList<>();
+
+        private BackupArchive(ZipOutputStream zos) {
+            this.zos = zos;
+        }
+
+        private ArchivedFile file(Path source, String entryName) throws IOException {
+            String actualName = uniqueName(entryName);
+            MessageDigest digest = sha256();
+            long size = 0;
+            zos.putNextEntry(new ZipEntry(actualName));
+            try (InputStream in = Files.newInputStream(source)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) >= 0) {
+                    if (read == 0) {
+                        continue;
+                    }
+                    zos.write(buffer, 0, read);
+                    digest.update(buffer, 0, read);
+                    size += read;
+                }
+            } finally {
+                zos.closeEntry();
+            }
+            checksums.add(HexFormat.of().formatHex(digest.digest()) + "  " + actualName);
+            return new ArchivedFile(actualName, size);
+        }
+
+        private void bytes(String entryName, byte[] bytes) throws IOException {
+            bytes(entryName, bytes, true);
+        }
+
+        private void bytes(String entryName, byte[] bytes, boolean checksum) throws IOException {
+            String actualName = uniqueName(entryName);
+            zos.putNextEntry(new ZipEntry(actualName));
+            zos.write(bytes);
+            zos.closeEntry();
+            if (checksum) {
+                checksums.add(HexFormat.of().formatHex(sha256().digest(bytes)) + "  " + actualName);
+            }
+        }
+
+        private MessageDigest sha256() {
+            try {
+                return MessageDigest.getInstance("SHA-256");
+            } catch (Exception e) {
+                throw new IllegalStateException("当前 JDK 不支持 SHA-256", e);
+            }
+        }
+
+        private String uniqueName(String entryName) {
+            String safe = safeEntryName(entryName);
+            if (names.add(safe)) {
+                return safe;
+            }
+            int slash = safe.lastIndexOf('/');
+            int dot = safe.lastIndexOf('.');
+            int split = dot > slash ? dot : safe.length();
+            String base = safe.substring(0, split);
+            String extension = safe.substring(split);
+            int sequence = 2;
+            String candidate;
+            do {
+                candidate = base + "_" + sequence++ + extension;
+            } while (!names.add(candidate));
+            return candidate;
+        }
+
+        private String safeEntryName(String entryName) {
+            String normalized = entryName == null ? "" : entryName.replace('\\', '/');
+            List<String> safeSegments = new ArrayList<>();
+            for (String segment : normalized.split("/")) {
+                String safe = segment.replaceAll("[\\p{Cntrl}:?*\"<>|]", "_").trim();
+                if (safe.isBlank() || ".".equals(safe)) {
+                    continue;
+                }
+                safeSegments.add("..".equals(safe) ? "__" : safe);
+            }
+            return safeSegments.isEmpty() ? "unnamed" : String.join("/", safeSegments);
+        }
+    }
+
+    private record ArchivedFile(String entryName, long size) {
+    }
+
+    private static class BackupStats {
+        private int fileCount;
+        private long fileBytes;
+        private final List<String> warnings = new ArrayList<>();
     }
 }

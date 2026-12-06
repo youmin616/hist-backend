@@ -2,6 +2,7 @@ package com.nhyz.xsg.service.business;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nhyz.xsg.entity.po.PortalPage;
+import com.nhyz.xsg.entity.po.PortalPageVersion;
 
 import java.util.List;
 
@@ -37,4 +38,19 @@ public interface PortalPageService extends IService<PortalPage> {
      * 页面列表（按创建时间倒序）
      */
     List<PortalPage> listPages();
+
+    /**
+     * 页面历史版本，按版本号倒序。
+     */
+    List<PortalPageVersion> listVersions(Long pageId);
+
+    /**
+     * 查询属于指定页面的历史版本详情。
+     */
+    PortalPageVersion versionDetail(Long pageId, Long versionId);
+
+    /**
+     * 恢复历史区块与终端配置，保留当前发布状态并生成 RESTORE 快照。
+     */
+    void restoreVersion(Long pageId, Long versionId);
 }

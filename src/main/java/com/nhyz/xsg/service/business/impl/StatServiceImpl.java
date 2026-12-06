@@ -262,6 +262,24 @@ public class StatServiceImpl implements StatService {
     }
 
     @Override
+    public Map<String, Object> sectionStats(String sectionCode) {
+        Map<String, Object> result = new HashMap<>();
+        boolean all = !StringUtils.hasText(sectionCode);
+        result.put("totalVisit", visitLogMapper.selectCount(new LambdaQueryWrapper<VisitLog>()
+                .eq(!all, VisitLog::getSectionCode, sectionCode)));
+        result.put("todayVisit", visitLogMapper.selectCount(new LambdaQueryWrapper<VisitLog>()
+                .eq(!all, VisitLog::getSectionCode, sectionCode)
+                .eq(VisitLog::getVisitDate, LocalDate.now())));
+        SecSection section = all ? null : sectionMapper.selectOne(
+                new LambdaQueryWrapper<SecSection>().eq(SecSection::getCode, sectionCode));
+        result.put("contentCount", contentMapper.selectCount(new LambdaQueryWrapper<SecContent>()
+                .eq(SecContent::getStatus, SecContent.STATUS_PUBLISHED)
+                .eq(section != null, SecContent::getSectionId, section.getId())));
+        return result;
+    }
+
+
+    @Override
     public Map<String, Object> updateStats(String startDate, String endDate) {
         // 人工更新统计: 板块内容(/sec/content)与资料库(/lib/material)的操作日志聚合, 支持起止日期过滤
         java.time.LocalDateTime startTime = StringUtils.hasText(startDate)

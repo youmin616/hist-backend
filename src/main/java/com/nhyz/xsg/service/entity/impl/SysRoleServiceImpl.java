@@ -14,14 +14,16 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 角色管理实现: 内置角色(ADMIN/AUDITOR/EDITOR/VIEWER)受保护,
+ * 角色管理实现: 内置角色受保护,
  * 不允许删除或修改编码, 防止系统权限模型被破坏。
  */
 @Service
 public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> implements SysRoleService {
 
     /** 内置角色编码, 不允许删除/修改 code */
-    private static final Set<String> BUILT_IN_CODES = Set.of("ADMIN", "AUDITOR", "EDITOR", "VIEWER");
+    private static final Set<String> BUILT_IN_CODES = Set.of(
+            "ADMIN", "VIEWER", "SECTION_EDITOR", "FULL_EDITOR", "LIB_EDITOR",
+            "INTERNAL_AUDITOR", "EXTERNAL_AUDITOR");
 
     @Override
     public List<SysRole> listEnabled() {

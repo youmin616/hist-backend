@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 纲要附件(方案文件/效果图/说明文档)
+ * 纲要附件(方案文件/效果图/说明文档/施工图)
  */
 @Data
 @TableName("pm_outline_file")
@@ -24,7 +24,7 @@ public class PmOutlineFile {
     /** 文件ID(sys_file)（file_id） */
     private Long fileId;
 
-    /** 附件类别: PLAN方案文件/EFFECT效果图/DESC说明文档（file_kind） */
+    /** 附件类别: PLAN方案文件/EFFECT效果图/DESC说明文档/CONSTRUCTION施工图（file_kind） */
     private String fileKind;
 
     /** 创建时间（create_time） */

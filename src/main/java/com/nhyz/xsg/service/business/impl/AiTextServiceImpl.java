@@ -42,7 +42,7 @@ public class AiTextServiceImpl implements AiTextService {
         String year = fields.getOrDefault("year", "");
         String category = fields.getOrDefault("category", "史料");
         String description = fields.getOrDefault("description", "");
-        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey)) {
+        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey) && StringUtils.hasText(llmModel)) {
             try {
                 return callLlm("请为以下校史资料写一段80字左右的中文简介，要求客观准确、语言通顺：\n"
                         + "标题：" + title + "\n分类：" + category + "\n年代：" + year + "\n已有描述：" + description);
@@ -74,7 +74,7 @@ public class AiTextServiceImpl implements AiTextService {
         if (!StringUtils.hasText(content)) {
             return "";
         }
-        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey)) {
+        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey) && StringUtils.hasText(llmModel)) {
             try {
                 return callLlm("请将以下内容压缩为100字以内的中文摘要，保留关键事实：\n" + content);
             } catch (Exception e) {

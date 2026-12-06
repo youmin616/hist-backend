@@ -28,6 +28,9 @@ public class ResultPackageVO {
     /** 状态(LOCKED已归档锁定) */
     private String status;
 
+    /** 从 ZIP 内归档内容清单读取的内容摘要，无需新增数据库字段。 */
+    private String contentSummary;
+
     /** 归档人昵称(联 sys_user) */
     private String creatorName;
 

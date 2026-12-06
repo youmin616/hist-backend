@@ -3,9 +3,10 @@ package com.nhyz.xsg.service.entity;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nhyz.xsg.entity.po.SysOperationLog;
+import com.nhyz.xsg.entity.vo.LogIntegrityVO;
 
 /**
- * 操作日志查询接口(日志由 AOP 切面写入, 此处仅提供查询)
+ * 操作日志查询与完整性服务。
  */
 public interface SysOperationLogService extends IService<SysOperationLog> {
 
@@ -19,4 +20,10 @@ public interface SysOperationLogService extends IService<SysOperationLog> {
      * @return 操作日志分页结果
      */
     Page<SysOperationLog> pageQuery(long current, long size, String username, String module);
+
+    /** 串行接续上一条链内日志，计算本日志SHA256后保存。 */
+    boolean saveWithHash(SysOperationLog operationLog);
+
+    /** 按ID顺序校验整条哈希链，历史空哈希日志单独计数。 */
+    LogIntegrityVO verifyChain();
 }

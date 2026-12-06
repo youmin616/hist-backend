@@ -30,13 +30,16 @@ public class PmWorkLogController {
 
     /**
      * 分页查询工作日志（GET /pm/work-log/page，需登录）<br>
-     * 参数 taskId：按任务过滤，不传查全部；current/size 分页。
+     * 参数 projectId：项目 id（必填）；taskId：按本项目任务过滤，不传查项目全部；current/size 分页。
      */
     @GetMapping("/page")
-    public R<PageResult<WorkLogVO>> page(@RequestParam(required = false) Long taskId,
+    public R<PageResult<WorkLogVO>> page(@RequestParam Long projectId,
+                                         @RequestParam(required = false) Long taskId,
                                          @RequestParam(defaultValue = "1") long current,
-                                         @RequestParam(defaultValue = "10") long size) {
-        Page<WorkLogVO> page = workLogService.pageQuery(taskId, current, size);
+                                         @RequestParam(defaultValue = "10") long size,
+                                         @RequestParam(required = false) String scope) {
+        // scope=mine 时仅看自己的日志，scope=all 时可看本项目全部（本人只能删除自己的）
+        Page<WorkLogVO> page = workLogService.pageQuery(projectId, taskId, current, size, scope);
         return R.ok(PageResult.of(page));
     }
 

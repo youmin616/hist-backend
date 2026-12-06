@@ -31,10 +31,10 @@ public class PmCollectController {
 
     /**
      * 收资清单列表（GET /pm/collect/list，需登录）<br>
-     * 参数 projectId 必填，sectionCode/status 可空；返回板块名称已回填的清单。
+     * projectId 可空（默认校史馆项目 1），sectionCode/status 可空；回填板块、资料文件与真实内容状态。
      */
     @GetMapping("/list")
-    public R<List<CollectItemVO>> list(@RequestParam Long projectId,
+    public R<List<CollectItemVO>> list(@RequestParam(defaultValue = "1") Long projectId,
                                        @RequestParam(required = false) String sectionCode,
                                        @RequestParam(required = false) String status) {
         return R.ok(collectItemService.listItems(projectId, sectionCode, status));
@@ -42,7 +42,7 @@ public class PmCollectController {
 
     /**
      * 新增收资项（POST /pm/collect，需登录）<br>
-     * 默认 MISSING 缺失状态，required 默认 1 必收。
+     * 未关联资料时默认 MISSING；关联资料后自动置为 COLLECTED，required 默认 1 必收。
      */
     @PostMapping
     @OpLog(value = "新增收资项", module = "收资管理")
@@ -53,7 +53,7 @@ public class PmCollectController {
 
     /**
      * 修改收资项（PUT /pm/collect/{id}，需登录）<br>
-     * 可更新名称/必收/状态/备注等字段。
+     * 可更新名称/必收/状态/备注/关联资料；materialId=null 且 status=MISSING 时取消关联。
      */
     @PutMapping("/{id}")
     @OpLog(value = "修改收资项", module = "收资管理")
@@ -77,7 +77,7 @@ public class PmCollectController {
      * 按板块聚合 total/collected/missing。
      */
     @GetMapping("/stats")
-    public R<List<CollectStatsVO>> stats(@RequestParam Long projectId) {
+    public R<List<CollectStatsVO>> stats(@RequestParam(defaultValue = "1") Long projectId) {
         return R.ok(collectItemService.stats(projectId));
     }
 }

@@ -26,6 +26,9 @@ public class BudgetStatsVO {
     /** 剩余(预算总额-已用) */
     private BigDecimal remaining;
 
+    /** 待使用(预算总额-已用-预留) */
+    private BigDecimal availableTotal;
+
     /** 使用率(整数百分比) */
     private Integer usedPercent;
 

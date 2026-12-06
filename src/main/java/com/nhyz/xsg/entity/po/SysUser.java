@@ -62,6 +62,10 @@ public class SysUser {
     @TableField(exist = false)
     private List<Long> roleIds;
 
+    /** 角色明细(非表字段)，供管理端展示一个账号拥有的多个权限身份。 */
+    @TableField(exist = false)
+    private List<SysRole> roles;
+
     /** 授权板块编码列表(非表字段, 查询时填充; 空列表=不限制) */
     @TableField(exist = false)
     private List<String> sectionCodes;

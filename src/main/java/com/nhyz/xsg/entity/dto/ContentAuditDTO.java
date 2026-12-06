@@ -15,4 +15,7 @@ public class ContentAuditDTO {
 
     /** 审核意见(驳回时必填)（audit_remark） */
     private String auditRemark;
+
+    /** 是否通过并直接发布：true 时跳过剩余审核环节，仅内部审核员/管理员可用 */
+    private Boolean publishNow;
 }

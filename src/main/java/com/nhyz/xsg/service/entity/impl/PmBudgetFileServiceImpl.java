@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.PmBudgetFile;
+import com.nhyz.xsg.entity.po.PmBudgetItem;
 import com.nhyz.xsg.mapper.PmBudgetFileMapper;
+import com.nhyz.xsg.mapper.PmBudgetItemMapper;
 import com.nhyz.xsg.service.entity.PmBudgetFileService;
 import com.nhyz.xsg.entity.vo.BudgetFileVO;
 import com.nhyz.xsg.entity.po.SysFile;
@@ -27,9 +29,18 @@ public class PmBudgetFileServiceImpl extends ServiceImpl<PmBudgetFileMapper, PmB
         implements PmBudgetFileService {
 
     private final SysFileMapper sysFileMapper;
+    private final PmBudgetItemMapper budgetItemMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     @Override
     public List<BudgetFileVO> listByProject(Long projectId, Long itemId) {
+        accessService.requireMember(projectId);
+        if (itemId != null) {
+            PmBudgetItem item = budgetItemMapper.selectById(itemId);
+            if (item == null || !projectId.equals(item.getProjectId())) {
+                throw new BizException("预算科目不存在或不属于当前项目");
+            }
+        }
         List<PmBudgetFile> records = list(new LambdaQueryWrapper<PmBudgetFile>()
                 .eq(PmBudgetFile::getProjectId, projectId)
                 .eq(itemId != null, PmBudgetFile::getItemId, itemId)
@@ -63,6 +74,13 @@ public class PmBudgetFileServiceImpl extends ServiceImpl<PmBudgetFileMapper, PmB
         if (budgetFile.getProjectId() == null || budgetFile.getFileId() == null) {
             throw new BizException("项目ID和文件ID不能为空");
         }
+        accessService.requirePermission(budgetFile.getProjectId(), "BUDGET");
+        if (budgetFile.getItemId() != null) {
+            PmBudgetItem item = budgetItemMapper.selectById(budgetFile.getItemId());
+            if (item == null || !budgetFile.getProjectId().equals(item.getProjectId())) {
+                throw new BizException("预算科目不存在或不属于当前项目");
+            }
+        }
         SysFile sysFile = sysFileMapper.selectById(budgetFile.getFileId());
         if (sysFile == null) {
             throw new BizException("文件不存在");
@@ -77,6 +95,7 @@ public class PmBudgetFileServiceImpl extends ServiceImpl<PmBudgetFileMapper, PmB
         if (record == null) {
             throw new BizException("归档记录不存在");
         }
+        accessService.requirePermission(record.getProjectId(), "BUDGET");
         removeById(id);
     }
 }

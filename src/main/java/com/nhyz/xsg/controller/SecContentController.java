@@ -96,6 +96,14 @@ public class SecContentController {
         return R.ok();
     }
 
+    /** 审核中撤回为草稿，编辑员可修改后重新提交。 */
+    @PutMapping("/{id}/withdraw")
+    @OpLog(value = "撤回内容审核", module = "内容管理")
+    public R<Void> withdraw(@PathVariable Long id) {
+        contentService.withdraw(id);
+        return R.ok();
+    }
+
     /**
      * 内容审核（PUT /sec/content/{id}/audit，需登录）<br>
      * 参数 dto：审核结论（通过/驳回）与意见；按三级审核流推进状态。

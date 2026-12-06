@@ -16,7 +16,9 @@ import com.nhyz.xsg.mapper.ColSubmissionFileMapper;
 import com.nhyz.xsg.mapper.ColSubmissionMapper;
 import com.nhyz.xsg.mapper.LibMaterialMapper;
 import com.nhyz.xsg.service.business.ColSubmissionService;
+import com.nhyz.xsg.service.business.SensitiveContentService;
 import com.nhyz.xsg.entity.vo.DonorVO;
+import com.nhyz.xsg.entity.vo.PublicSubmissionVO;
 import com.nhyz.xsg.entity.vo.SubmissionDetailVO;
 import com.nhyz.xsg.entity.vo.SubmissionVO;
 import com.nhyz.xsg.entity.po.SysFile;
@@ -47,13 +49,15 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
             "IMAGE", "图片",
             "VIDEO", "视频",
             "TEXT", "文档",
-            "OBJECT", "实物",
+            "OBJECT", "图片",
             "OTHER", "文档");
 
     private final ColCampaignMapper campaignMapper;
     private final ColSubmissionFileMapper submissionFileMapper;
     private final SysFileMapper sysFileMapper;
     private final LibMaterialMapper libMaterialMapper;
+    private final SensitiveContentService sensitiveContentService;
+    private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
 
     @Override
     public Page<SubmissionVO> pageQuery(long current, long size, Long campaignId, String status, String materialType) {
@@ -88,6 +92,31 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
             ColCampaign campaign = campaignMap.get(s.getCampaignId());
             vo.setCampaignTitle(campaign != null ? campaign.getTitle() : null);
             vo.setFileCount(fileCountMap.getOrDefault(s.getId(), 0L));
+            return vo;
+        }).toList());
+        return voPage;
+    }
+
+    @Override
+    public Page<PublicSubmissionVO> publicPageQuery(long current, long size, Long campaignId) {
+        Page<ColSubmission> page = page(new Page<>(current, size), new LambdaQueryWrapper<ColSubmission>()
+                .eq(ColSubmission::getStatus, ColSubmission.STATUS_APPROVED)
+                .eq(campaignId != null, ColSubmission::getCampaignId, campaignId)
+                .orderByDesc(ColSubmission::getCreateTime)
+                .orderByDesc(ColSubmission::getId));
+        Page<PublicSubmissionVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(page.getRecords().stream().map(submission -> {
+            PublicSubmissionVO vo = new PublicSubmissionVO();
+            vo.setId(submission.getId());
+            vo.setCampaignId(submission.getCampaignId());
+            vo.setTitle(submission.getTitle());
+            vo.setMaterialType(submission.getMaterialType());
+            vo.setEra(submission.getEra());
+            vo.setDescription(submission.getDescription());
+            boolean anonymous = submission.getIsAnonymous() != null && submission.getIsAnonymous() == 1;
+            vo.setDonorName(anonymous || !StringUtils.hasText(submission.getContributorName())
+                    ? "匿名" : submission.getContributorName());
+            vo.setCreateTime(submission.getCreateTime());
             return vo;
         }).toList());
         return voPage;
@@ -153,6 +182,11 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
         submission.setTitle(dto.getTitle());
         submission.setDescription(dto.getDescription());
         submission.setEra(dto.getEra());
+        // 命中敏感词仍保留投稿并进入 PENDING，由审核人员结合命中词人工判断。
+        SensitiveContentService.ScanResult scan = sensitiveContentService.scan(
+                submission.getTitle(), submission.getDescription());
+        submission.setSensitiveFlag(scan.hit() ? 1 : 0);
+        submission.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
         submission.setStatus(ColSubmission.STATUS_PENDING);
         save(submission);
 
@@ -170,6 +204,9 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
     @Override
     @Transactional
     public void audit(Long id, AuditDTO dto) {
+        if (!com.nhyz.xsg.security.SecurityUtil.canAuditExternal()) {
+            throw new BizException(403, "无外部审核权限");
+        }
         if (!List.of(ColSubmission.STATUS_APPROVED, ColSubmission.STATUS_REJECTED).contains(dto.getStatus())) {
             throw new BizException("审核状态只能为 APPROVED 或 REJECTED");
         }
@@ -187,26 +224,44 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
         }
         updateById(submission);
 
-        // 审核通过 → 自动写入资料库: 分类优先取审核时指定, 否则按投稿类型映射; 附件取首个, 来源标注捐赠人
+        // 审核通过后每个附件分别形成一条标准化资料，避免多附件投稿只入库第一个文件。
         if (ColSubmission.STATUS_APPROVED.equals(dto.getStatus())) {
             List<ColSubmissionFile> links = submissionFileMapper.selectList(
                     new LambdaQueryWrapper<ColSubmissionFile>()
                             .eq(ColSubmissionFile::getSubmissionId, id)
                             .orderByAsc(ColSubmissionFile::getId));
-            LibMaterial material = new LibMaterial();
             String category = StringUtils.hasText(dto.getCategory())
                     ? dto.getCategory()
                     : CATEGORY_MAP.getOrDefault(submission.getMaterialType(), "文档");
-            material.setCategory(category);
-            material.setTitle(submission.getTitle());
-            material.setDescription(submission.getDescription());
-            material.setYear(submission.getEra());
-            material.setFileId(links.isEmpty() ? null : links.get(0).getFileId());
+            if ("校庆".equals(category) && !StringUtils.hasText(dto.getAnniversaryType())) {
+                throw new BizException("归档至校庆专库时必须选择校庆资料类型");
+            }
+            List<Long> fileIds = links.stream().map(ColSubmissionFile::getFileId)
+                    .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+            if (fileIds.isEmpty()) {
+                fileIds.add(null);
+            }
+            // 先校验全部附件，再移动任何实体文件，避免第二个附件不合规时破坏第一个附件的记录。
+            for (Long fileId : fileIds) {
+                standardizationService.validate(fileId, category);
+            }
             boolean anonymous = submission.getIsAnonymous() != null && submission.getIsAnonymous() == 1;
-            material.setSource(anonymous ? "匿名捐赠" : submission.getContributorName());
-            material.setSourceType("征集");
-            material.setStatus("ENABLED");
-            libMaterialMapper.insert(material);
+            for (int i = 0; i < fileIds.size(); i++) {
+                Long fileId = fileIds.get(i);
+                LibMaterial material = new LibMaterial();
+                material.setCategory(category);
+                material.setTitle(submission.getTitle() + (fileIds.size() > 1 ? "（附件" + (i + 1) + "）" : ""));
+                material.setDescription(submission.getDescription());
+                material.setYear(submission.getEra());
+                material.setEdition("校庆".equals(category) ? dto.getEdition() : null);
+                material.setAnniversaryType("校庆".equals(category) ? dto.getAnniversaryType() : null);
+                material.setFileId(fileId);
+                material.setSource(anonymous ? "匿名捐赠" : submission.getContributorName());
+                material.setSourceType("征集");
+                material.setStatus("ENABLED");
+                libMaterialMapper.insert(material);
+                standardizationService.standardize(fileId, category, material.getYear(), material.getId());
+            }
         }
     }
 

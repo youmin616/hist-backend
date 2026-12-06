@@ -6,6 +6,9 @@ import com.nhyz.xsg.entity.dto.MaterialAuditDTO;
 import com.nhyz.xsg.entity.po.AiMaterial;
 import com.nhyz.xsg.entity.vo.AiMaterialVO;
 import com.nhyz.xsg.entity.vo.AiStatsVO;
+import com.nhyz.xsg.entity.vo.PmProjectMemberVO;
+
+import java.util.List;
 
 /**
  * AI 采集素材管理接口
@@ -13,7 +16,7 @@ import com.nhyz.xsg.entity.vo.AiStatsVO;
 public interface AiMaterialService extends IService<AiMaterial> {
 
     /**
-     * 分页查询采集素材, 返回回填板块名称的 VO
+     * 分页查询采集素材, 返回回填板块名称与负责人昵称的 VO
      *
      * @param current     页码, 从 1 开始
      * @param size        每页条数
@@ -58,4 +61,19 @@ public interface AiMaterialService extends IService<AiMaterial> {
      * @return 统计结果
      */
     AiStatsVO stats();
+
+    /**
+     * 新素材入库前按默认项目岗位自动确定负责人；无匹配成员时保持未分派。
+     */
+    void autoAssign(AiMaterial material);
+
+    /**
+     * 将素材改派给默认校史馆项目的指定成员。
+     */
+    void assign(Long id, Long assigneeId);
+
+    /**
+     * 默认校史馆项目成员选项，供素材改派使用。
+     */
+    List<PmProjectMemberVO> assigneeOptions();
 }

@@ -39,10 +39,21 @@ public class BackupRecord {
     /** 备份类型: DAILY日/MONTHLY月/MANUAL手动（backup_type） */
     private String backupType;
 
-    /** 状态: SUCCESS/FAIL（status） */
+    /** 云端状态：LOCAL 未配置云镜像 / SUCCESS 上传成功 / FAIL 上传失败。 */
+    public static final String CLOUD_LOCAL = "LOCAL";
+    public static final String CLOUD_SUCCESS = "SUCCESS";
+    public static final String CLOUD_FAIL = "FAIL";
+
+    /** 状态: SUCCESS/FAIL（status，仅表示本地备份结果） */
     private String status;
 
-    /** 备注/错误信息（message） */
+    /** 云对象键（cloud_key）。 */
+    private String cloudKey;
+
+    /** 云端状态: LOCAL/SUCCESS/FAIL（cloud_status）。 */
+    private String cloudStatus;
+
+    /** 备注/本地或云端错误信息（message） */
     private String message;
 
     /** 创建时间（create_time） */

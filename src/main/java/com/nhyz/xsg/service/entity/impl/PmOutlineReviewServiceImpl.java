@@ -30,9 +30,16 @@ public class PmOutlineReviewServiceImpl extends ServiceImpl<PmOutlineReviewMappe
 
     private final PmOutlineDocMapper outlineDocMapper;
     private final SysUserMapper sysUserMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
+    private final com.nhyz.xsg.service.entity.PmOutlineEventService eventService;
 
     @Override
     public List<OutlineReviewVO> listByOutline(Long outlineId) {
+        PmOutlineDoc doc = outlineDocMapper.selectById(outlineId);
+        if (doc == null) {
+            throw new BizException("纲要文档不存在");
+        }
+        accessService.requireMember(doc.getProjectId());
         List<PmOutlineReview> reviews = list(new LambdaQueryWrapper<PmOutlineReview>()
                 .eq(PmOutlineReview::getOutlineId, outlineId)
                 .orderByDesc(PmOutlineReview::getId));
@@ -62,6 +69,10 @@ public class PmOutlineReviewServiceImpl extends ServiceImpl<PmOutlineReviewMappe
         if (doc == null) {
             throw new BizException("纲要文档不存在");
         }
+        accessService.requirePermission(doc.getProjectId(), "REVIEW");
+        if (opinion == null || opinion.isBlank()) {
+            throw new BizException("评审意见不能为空");
+        }
         if (!List.of(PmOutlineReview.RESULT_APPROVE, PmOutlineReview.RESULT_REJECT,
                 PmOutlineReview.RESULT_COMMENT).contains(result)) {
             throw new BizException("非法评审结论: " + result);
@@ -72,5 +83,6 @@ public class PmOutlineReviewServiceImpl extends ServiceImpl<PmOutlineReviewMappe
         review.setOpinion(opinion);
         review.setResult(result);
         save(review);
+        eventService.record(doc, "REVIEW_COMMENT", "记录评审意见 · " + result, opinion);
     }
 }

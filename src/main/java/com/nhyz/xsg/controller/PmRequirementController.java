@@ -29,12 +29,12 @@ public class PmRequirementController {
 
     /**
      * 意向需求分页（GET /pm/requirement/page，需登录）<br>
-     * 参数 projectId/status 可空，按创建时间倒序。
+     * 参数 projectId 必填、status 可空，按创建时间倒序。
      */
     @GetMapping("/page")
     public R<PageResult<PmRequirement>> page(@RequestParam(defaultValue = "1") long current,
                                              @RequestParam(defaultValue = "10") long size,
-                                             @RequestParam(required = false) Long projectId,
+                                             @RequestParam Long projectId,
                                              @RequestParam(required = false) String status) {
         Page<PmRequirement> page = requirementService.pageQuery(current, size, projectId, status);
         return R.ok(PageResult.of(page));

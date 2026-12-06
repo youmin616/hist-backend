@@ -43,8 +43,9 @@ public class LibMaterialController {
                                              @RequestParam(required = false) String category,
                                              @RequestParam(required = false) String title,
                                              @RequestParam(required = false) String year,
-                                             @RequestParam(required = false) String sourceType) {
-        Page<LibMaterialVO> page = materialService.pageQuery(current, size, category, title, year, sourceType);
+                                             @RequestParam(required = false) String sourceType,
+                                             @RequestParam(required = false) String anniversaryType) {
+        Page<LibMaterialVO> page = materialService.pageQuery(current, size, category, title, year, sourceType, anniversaryType);
         return R.ok(PageResult.of(page));
     }
 
@@ -102,11 +103,7 @@ public class LibMaterialController {
         if (ids == null || ids.isEmpty() || category == null || category.isBlank()) {
             throw new BizException("ids 与 category 不能为空");
         }
-        List<LibMaterial> list = materialService.listByIds(ids);
-        for (LibMaterial m : list) {
-            m.setCategory(category);
-        }
-        materialService.updateBatchById(list);
+        materialService.changeCategory(ids, category);
         return R.ok();
     }
 }

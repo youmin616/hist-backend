@@ -10,7 +10,7 @@ import com.nhyz.xsg.entity.po.PmRequirement;
 public interface PmRequirementService extends IService<PmRequirement> {
 
     /**
-     * 分页查询(可按项目/状态过滤)
+     * 分页查询(项目ID必填且仅限项目成员, 可按状态过滤)
      */
     Page<PmRequirement> pageQuery(long current, long size, Long projectId, String status);
 

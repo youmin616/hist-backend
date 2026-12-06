@@ -86,6 +86,9 @@ public interface SecContentService extends IService<SecContent> {
      */
     void submit(Long id);
 
+    /** 审核中撤回为草稿，供板块编辑员修改后重新提交。 */
+    void withdraw(Long id);
+
     /**
      * 三级审核: 初审 EDITOR/AUDITOR/ADMIN, 复审 AUDITOR/ADMIN, 终审 ADMIN;
      * 通过则 REVIEW1→REVIEW2→REVIEW3→PUBLISHED, 驳回回到 DRAFT(须填意见)

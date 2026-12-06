@@ -35,11 +35,29 @@ public class PmBudgetItem {
     /** 已用金额（used_amount） */
     private BigDecimal usedAmount;
 
-    /** 锁定金额（reserved_amount） */
+    /** 备用金额：已锁定、待合同或付款使用的预算（reserved_amount） */
     private BigDecimal reservedAmount;
 
     /** 用途说明（purpose） */
     private String purpose;
+
+    /** 单项审核状态: DRAFT待提交/PENDING审核中/APPROVED已通过/REJECTED已退回（review_status） */
+    private String reviewStatus;
+
+    /** 审核意见（review_remark） */
+    private String reviewRemark;
+
+    /** 提交人ID（submitter_id） */
+    private Long submitterId;
+
+    /** 提交审核时间（submit_time） */
+    private LocalDateTime submitTime;
+
+    /** 审核人ID（reviewer_id） */
+    private Long reviewerId;
+
+    /** 审核时间（review_time） */
+    private LocalDateTime reviewTime;
 
     /** 排序（sort） */
     private Integer sort;

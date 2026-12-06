@@ -5,6 +5,7 @@ import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.SysRole;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.service.entity.SysRoleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -57,6 +58,9 @@ public class RoleController {
     @PostMapping
     @OpLog(value = "新增角色", module = "角色管理")
     public R<Void> create(@RequestBody SysRole role) {
+        if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "仅超级管理员可新增角色");
+        }
         roleService.createRole(role);
         return R.ok();
     }
@@ -68,6 +72,9 @@ public class RoleController {
     @PutMapping
     @OpLog(value = "修改角色", module = "角色管理")
     public R<Void> update(@RequestBody SysRole role) {
+        if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "仅超级管理员可修改角色");
+        }
         roleService.updateRole(role);
         return R.ok();
     }
@@ -78,6 +85,9 @@ public class RoleController {
     @DeleteMapping("/{id}")
     @OpLog(value = "删除角色", module = "角色管理")
     public R<Void> delete(@PathVariable Long id) {
+        if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "仅超级管理员可删除角色");
+        }
         roleService.deleteRole(id);
         return R.ok();
     }

@@ -22,10 +22,11 @@ public interface LibMaterialService extends IService<LibMaterial> {
      * @param title      标题模糊匹配, 可空
      * @param year       年份精确匹配, 可空
      * @param sourceType 来源类型精确匹配(人工上传/AI采集), 可空
+     * @param anniversaryType 校庆资料类型，可空
      * @return 资料 VO 分页结果, 按 id 倒序
      */
     Page<LibMaterialVO> pageQuery(long current, long size, String category, String title,
-                                  String year, String sourceType);
+                                  String year, String sourceType, String anniversaryType);
 
     /**
      * 按分类统计资料数量, 按数量倒序
@@ -49,6 +50,9 @@ public interface LibMaterialService extends IService<LibMaterial> {
      * @throws BizException 资料ID为空 / 资料不存在
      */
     void updateMaterial(LibMaterial material);
+
+    /** 批量修改分类，并同步重新标准化附件名称。 */
+    void changeCategory(List<Long> ids, String category);
 
     /**
      * 删除资料(仅删记录, 不删物理文件)

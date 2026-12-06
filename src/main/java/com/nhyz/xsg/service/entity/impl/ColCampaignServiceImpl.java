@@ -65,6 +65,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public void createCampaign(ColCampaign campaign) {
+        requireExternalAudit();
         if (!StringUtils.hasText(campaign.getTitle())) {
             throw new BizException("活动标题不能为空");
         }
@@ -76,6 +77,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public void updateCampaign(ColCampaign campaign) {
+        requireExternalAudit();
         if (campaign.getId() == null) {
             throw new BizException("活动ID不能为空");
         }
@@ -91,6 +93,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public void updateStatus(Long id, String status) {
+        requireExternalAudit();
         if (!List.of(ColCampaign.STATUS_DRAFT, ColCampaign.STATUS_PUBLISHED, ColCampaign.STATUS_OFFLINE)
                 .contains(status)) {
             throw new BizException("非法状态: " + status);
@@ -105,6 +108,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public void deleteCampaign(Long id) {
+        requireExternalAudit();
         ColCampaign campaign = getById(id);
         if (campaign == null) {
             throw new BizException("征集活动不存在");
@@ -116,6 +120,13 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
             throw new BizException("该活动已有投稿, 禁止删除");
         }
         removeById(id);
+    }
+
+    /** 征集活动写操作统一要求外部审核权限。 */
+    private void requireExternalAudit() {
+        if (!com.nhyz.xsg.security.SecurityUtil.canAuditExternal()) {
+            throw new BizException(403, "无征集活动管理权限");
+        }
     }
 
     private Page<CampaignVO> toVOPage(Page<ColCampaign> page) {

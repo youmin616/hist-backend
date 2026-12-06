@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 
 /**
  * 任务工作日志实现: 登记/删除日志, 查询时回填任务名称与用户昵称。
- * 删除权限收敛为"仅本人或 ADMIN"。
+ * 所有日志均限定在项目成员边界内，删除仅限本人。
  */
 @Service
 @RequiredArgsConstructor
@@ -34,11 +34,35 @@ public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog
 
     private final PmTaskMapper taskMapper;
     private final SysUserMapper sysUserMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     @Override
-    public Page<WorkLogVO> pageQuery(Long taskId, long current, long size) {
+    public Page<WorkLogVO> pageQuery(Long projectId, Long taskId, long current, long size, String scope) {
+        accessService.requireMember(projectId);
+        List<Long> scopedTaskIds;
+        if (taskId != null) {
+            PmTask selected = taskMapper.selectById(taskId);
+            if (selected == null) {
+                throw new BizException("任务不存在");
+            }
+            accessService.requireTask(taskId);
+            if (!projectId.equals(selected.getProjectId())) {
+                throw new BizException("任务不属于当前项目");
+            }
+            scopedTaskIds = List.of(taskId);
+        } else {
+            scopedTaskIds = taskMapper.selectList(new LambdaQueryWrapper<PmTask>()
+                            .eq(PmTask::getProjectId, projectId))
+                    .stream().map(PmTask::getId).toList();
+        }
+        if (scopedTaskIds.isEmpty()) {
+            Page<WorkLogVO> empty = new Page<>(current, size, 0);
+            empty.setRecords(List.of());
+            return empty;
+        }
         Page<PmWorkLog> page = page(new Page<>(current, size), new LambdaQueryWrapper<PmWorkLog>()
-                .eq(taskId != null, PmWorkLog::getTaskId, taskId)
+                .in(PmWorkLog::getTaskId, scopedTaskIds)
+                .eq("mine".equals(scope), PmWorkLog::getUserId, SecurityUtil.getUserId())
                 .orderByDesc(PmWorkLog::getId));
         List<PmWorkLog> records = page.getRecords();
 
@@ -74,6 +98,7 @@ public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog
         if (task == null) {
             throw new BizException("任务不存在");
         }
+        accessService.requireTask(task.getId());
         PmWorkLog workLog = new PmWorkLog();
         workLog.setTaskId(dto.getTaskId());
         workLog.setUserId(SecurityUtil.getUserId());
@@ -90,10 +115,11 @@ public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog
         if (workLog == null) {
             throw new BizException("工作日志不存在");
         }
+        accessService.requireTask(workLog.getTaskId());
         Long currentUserId = SecurityUtil.getUserId();
         boolean isOwner = currentUserId != null && currentUserId.equals(workLog.getUserId());
-        if (!isOwner && !SecurityUtil.hasRole("ADMIN")) {
-            throw new BizException("仅本人或管理员可删除该日志");
+        if (!isOwner) {
+            throw new BizException(403, "仅本人可删除该日志");
         }
         removeById(id);
     }

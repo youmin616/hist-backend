@@ -46,9 +46,9 @@ public class PmBudgetController {
      */
     @PostMapping
     @OpLog(value = "新增预算科目", module = "预算管理")
-    public R<Void> create(@RequestBody PmBudgetItem item) {
-        budgetItemService.createItem(item);
-        return R.ok();
+    public R<Long> create(@RequestBody PmBudgetItem item) {
+        // 返回新科目 ID，供创建表单继续上传预算附件。
+        return R.ok(budgetItemService.createItem(item));
     }
 
     /**
@@ -80,6 +80,38 @@ public class PmBudgetController {
     @OpLog(value = "登记费用使用", module = "预算管理")
     public R<Void> use(@PathVariable Long id, @Valid @RequestBody BudgetUseDTO dto) {
         budgetItemService.use(id, dto.getAmount());
+        return R.ok();
+    }
+
+    /** 单个预算科目提交审核。 */
+    @PutMapping("/{id}/submit-review")
+    @OpLog(value = "提交单项预算审核", module = "预算管理")
+    public R<Void> submitReview(@PathVariable Long id) {
+        budgetItemService.submitReview(id);
+        return R.ok();
+    }
+
+    /** 修改项目整体预算。 */
+    @PutMapping("/total")
+    @OpLog(value = "修改整体预算", module = "预算管理")
+    public R<Void> updateTotal(@RequestParam Long projectId, @RequestParam java.math.BigDecimal amount) {
+        budgetItemService.updateBudgetTotal(projectId, amount);
+        return R.ok();
+    }
+
+    /** 预留科目金额。 */
+    @PutMapping("/{id}/reserve")
+    @OpLog(value = "预留预算", module = "预算管理")
+    public R<Void> reserve(@PathVariable Long id, @Valid @RequestBody BudgetUseDTO dto) {
+        budgetItemService.reserve(id, dto.getAmount());
+        return R.ok();
+    }
+
+    /** 释放科目预留金额。 */
+    @PutMapping("/{id}/release")
+    @OpLog(value = "释放预留预算", module = "预算管理")
+    public R<Void> release(@PathVariable Long id, @Valid @RequestBody BudgetUseDTO dto) {
+        budgetItemService.release(id, dto.getAmount());
         return R.ok();
     }
 

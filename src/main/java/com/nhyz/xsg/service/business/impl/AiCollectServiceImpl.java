@@ -9,6 +9,7 @@ import com.nhyz.xsg.entity.po.AiSource;
 import com.nhyz.xsg.entity.po.SecSection;
 import com.nhyz.xsg.entity.vo.AiCollectLogVO;
 import com.nhyz.xsg.entity.vo.CollectResultVO;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.AiCollectLogMapper;
 import com.nhyz.xsg.mapper.AiKeywordMapper;
 import com.nhyz.xsg.mapper.AiMaterialMapper;
@@ -16,6 +17,8 @@ import com.nhyz.xsg.mapper.AiSourceMapper;
 import com.nhyz.xsg.mapper.SecSectionMapper;
 import com.nhyz.xsg.service.business.AiCollectService;
 import com.nhyz.xsg.service.business.NerExtractService;
+import com.nhyz.xsg.service.entity.AiMaterialService;
+import com.nhyz.xsg.service.business.SensitiveContentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,17 +47,14 @@ import java.util.stream.Collectors;
 
 /**
  * AI 采集引擎实现: RSS 解析 + HTML 列表页采集 + AI 处理管道 + 运行日志
- * <p>管道: 关键词匹配 → 敏感词过滤 → 智能分类 → AI 摘要 → 标签提取 → 相似去重 → 入库;
- * 抓取失败的来源不中断整体流程, 仅记警告; 仅当全系统无任何启用来源时启用演示源兜底</p>
+ * <p>管道: 关键词匹配 → 敏感词标记 → 智能分类 → AI 摘要 → 标签提取 → 相似去重 → 入库;
+ * 敏感内容保留为 PENDING 待人工复核; 抓取失败的来源不中断整体流程并返回真实原因;
+ * 未配置来源时仅返回空结果，不生成演示史料</p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AiCollectServiceImpl implements AiCollectService {
-
-    /** 内置敏感词列表 */
-    private static final List<String> SENSITIVE_WORDS = List.of(
-            "赌博", "彩票", "代购", "博彩", "刷单", "贷款", "传销", "色情", "暴力", "办证");
 
     /** 停用词(标签提取时过滤) */
     private static final List<String> STOP_WORDS = List.of(
@@ -64,6 +64,8 @@ public class AiCollectServiceImpl implements AiCollectService {
     private static final int MAX_PER_SOURCE = 20;
     /** HTML 列表页每源最多抓取条数 */
     private static final int MAX_HTML_PER_SOURCE = 30;
+    /** 每个网页最多 OCR 的图片/PDF 数，避免页面图标等无效图片拖慢任务 */
+    private static final int MAX_MEDIA_PER_PAGE = 5;
     /** 相似去重比对的历史条数 */
     private static final int SIMILAR_CHECK_LIMIT = 200;
     /** 相似度阈值(字符 bigram Jaccard) */
@@ -73,6 +75,10 @@ public class AiCollectServiceImpl implements AiCollectService {
     /** a 标签提取(href 与 innerText) */
     private static final Pattern ANCHOR_PATTERN = Pattern.compile(
             "<a\\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /** 网页中的图片地址（src/data-src，兼容懒加载） */
+    private static final Pattern IMAGE_PATTERN = Pattern.compile(
+            "<img\\s+[^>]*(?:src|data-src)=[\"']([^\"']+)[\"'][^>]*>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     /** HTML 标签剔除 */
     private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]+>");
@@ -87,9 +93,12 @@ public class AiCollectServiceImpl implements AiCollectService {
     private final AiKeywordMapper keywordMapper;
     private final AiSourceMapper sourceMapper;
     private final AiMaterialMapper materialMapper;
+    private final AiMaterialService materialService;
     private final NerExtractService nerExtractService;
     private final AiCollectLogMapper collectLogMapper;
     private final SecSectionMapper sectionMapper;
+    private final com.nhyz.xsg.service.business.OcrService ocrService;
+    private final SensitiveContentService sensitiveContentService;
 
     /** 候选条目 */
     private record Candidate(String title, String link, String description, String sourceName) {
@@ -122,8 +131,9 @@ public class AiCollectServiceImpl implements AiCollectService {
                 .and(!allSections, w -> w.eq(AiSource::getSectionCode, sectionCode)
                         .or().eq(AiSource::getSectionCode, "ALL")));
 
-        // 1. 抓取: RSS 按 XML 解析, HTML 走列表页采集; 单源失败记警告不中断
+        // 1. 抓取：单个来源失败不中断其他来源，同时保留可读错误供页面展示。
         List<Candidate> candidates = new ArrayList<>();
+        List<String> failures = new ArrayList<>();
         int successCount = 0;
         int failCount = 0;
         for (AiSource source : sources) {
@@ -133,17 +143,16 @@ public class AiCollectServiceImpl implements AiCollectService {
                 successCount++;
             } catch (Exception e) {
                 failCount++;
-                log.warn("AI采集来源失败[{} {}]: {}", source.getSourceName(), source.getSourceUrl(), e.getMessage());
+                String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                failures.add(source.getSourceName() + "：" + reason);
+                log.warn("AI采集来源失败[{} {}]: {}", source.getSourceName(), source.getSourceUrl(), reason);
             }
         }
-        // 2. 演示兜底: 仅当全系统无任何启用来源时启用, 避免功能空转
-        boolean noSourceAtAll = sourceMapper.selectCount(new LambdaQueryWrapper<AiSource>()
-                .eq(AiSource::getStatus, 1)) == 0;
-        if (noSourceAtAll && candidates.isEmpty()) {
-            candidates.addAll(demoCandidates(keywords));
-            log.info("AI采集板块[{}]全系统无启用来源, 使用内置演示源兜底", sectionCode);
-        }
+        // 未配置来源时返回真实空结果，不生成任何演示文章或虚构史料。
         result.setFetched(candidates.size());
+        result.setSourceCount(sources.size());
+        result.setSourceSucceeded(successCount);
+        result.setSourceFailed(failCount);
 
         // 相似去重用的历史素材(全量标题做归一化精确比对, 最近200条做相似度比对)
         List<AiMaterial> history = materialMapper.selectList(new LambdaQueryWrapper<AiMaterial>()
@@ -156,31 +165,28 @@ public class AiCollectServiceImpl implements AiCollectService {
         // 3. AI 处理管道
         for (Candidate candidate : candidates) {
             String text = candidate.title() + " " + candidate.description();
-            // 3.0 时效筛选: 从标题/描述提取年份, 早于近三年的过期信息过滤(优先本年度/近三年成果)
+            // 时效筛选只用于明确指定的办学成果采集；历史文献中的旧年份不能因此被误删。
             Integer year = extractYear(text);
-            if (year != null && year < java.time.Year.now().getValue() - 3) {
+            if ("ACHIEVEMENT".equals(sectionCode) && year != null
+                    && year < java.time.Year.now().getValue() - 3) {
                 result.setFiltered(result.getFiltered() + 1);
                 continue;
             }
-            // 3.1 关键词匹配: 该板块启用词库命中标题; 无词库则全通过, 命中词作为分类/标签依据
-            List<String> matched = keywords.stream()
-                    .filter(k -> candidate.title().contains(k)).toList();
+            // OCR 资料按标题与识别正文共同匹配关键词，而不是只看图片文件名。
+            List<String> matched = keywords.stream().filter(text::contains).toList();
             if (!keywords.isEmpty() && matched.isEmpty()) {
                 // 未命中板块词库: 计入 filtered(关键词筛除), 便于日志体现定向筛选效果
                 result.setFiltered(result.getFiltered() + 1);
                 continue;
             }
-            // 3.2 敏感词过滤: 命中内置敏感词直接丢弃并计数
-            boolean sensitive = SENSITIVE_WORDS.stream().anyMatch(text::contains);
-            if (sensitive) {
-                result.setFiltered(result.getFiltered() + 1);
-                continue;
-            }
-            // 3.3 智能分类: 统计各板块词库在标题中的命中数, 得分最高(>0)的板块为归类结果
-            String assignedSection = classify(candidate.title(), sectionKeywords,
+            // 3.2 统一敏感词扫描: 不再直接丢弃，入库后保持 PENDING 并提示人工复核
+            SensitiveContentService.ScanResult sensitiveScan = sensitiveContentService.scan(
+                    candidate.title(), candidate.description());
+            // 智能分类同样使用 OCR 正文，使扫描件能够按真实内容归入相应板块。
+            String assignedSection = classify(text, sectionKeywords,
                     allSections ? "CULTURE" : sectionCode);
             List<String> basisTags = sectionKeywords.getOrDefault(assignedSection, List.of()).stream()
-                    .filter(k -> candidate.title().contains(k)).toList();
+                    .filter(text::contains).toList();
             // 3.4 AI 摘要: 有描述按标点分句优先取含关键词句, 无描述用标题生成一句话
             String summary = makeSummary(candidate.title(), candidate.description(),
                     candidate.sourceName(), basisTags);
@@ -212,14 +218,30 @@ public class AiCollectServiceImpl implements AiCollectService {
             material.setYears(String.join(",", nerExtractService.extractYears(text).stream()
                     .map(String::valueOf).toList()));
             material.setStatus(AiMaterial.STATUS_PENDING);
+            if (sensitiveScan.hit()) {
+                material.setAuditRemark("敏感词命中：" + String.join(",", sensitiveScan.hitWords()) + "，请人工复核");
+            }
             material.setCollectedAt(LocalDateTime.now());
+            materialService.autoAssign(material);
             materialMapper.insert(material);
             result.setInserted(result.getInserted() + 1);
             // 同步加入比对池, 防止本次采集内的自重复
             normalizedTitles.put(candidate.title(), normalized);
         }
 
-        // 4. 运行日志: 手动/定时触发方式、四项计数、耗时与来源成败摘要
+        // 4. 运行日志和页面结果使用同一真实摘要，失败来源不再被“运行成功”提示掩盖。
+        String summary;
+        if (sources.isEmpty()) {
+            summary = "当前板块没有启用的采集来源，请先在“采集来源”中添加并启用网址";
+        } else {
+            summary = String.format("来源%d个，成功%d个，失败%d个；抓取%d条，新增%d条，去重%d条，过滤%d条",
+                    sources.size(), successCount, failCount, result.getFetched(), result.getInserted(),
+                    result.getDuplicated(), result.getFiltered());
+            if (!failures.isEmpty()) {
+                summary += "；失败详情：" + String.join("；", failures.stream().limit(3).toList());
+            }
+        }
+        result.setMessage(summary);
         AiCollectLog collectLog = new AiCollectLog();
         collectLog.setTriggerType(triggerType);
         collectLog.setSectionCode(allSections ? "ALL" : sectionCode);
@@ -228,8 +250,7 @@ public class AiCollectServiceImpl implements AiCollectService {
         collectLog.setDuplicated(result.getDuplicated());
         collectLog.setFiltered(result.getFiltered());
         collectLog.setDurationMs(System.currentTimeMillis() - start);
-        collectLog.setMessage(String.format("来源%d个, 成功%d个, 失败%d个",
-                sources.size(), successCount, failCount));
+        collectLog.setMessage(summary.length() <= 490 ? summary : summary.substring(0, 490));
         collectLogMapper.insert(collectLog);
         log.info("AI采集板块[{}]完成: {}", sectionCode, collectLog.getMessage());
         return result;
@@ -256,17 +277,54 @@ public class AiCollectServiceImpl implements AiCollectService {
     }
 
     /**
-     * 抓取单个来源: URL 以 .xml/.rss/.atom 结尾或响应 Content-Type 含 xml 走 RSS 解析,
-     * 否则按 HTML 列表页采集(字符集自动检测)
+     * 抓取单个来源：支持 RSS、HTML、图片与 PDF。
+     * 图片/扫描件下载到临时文件后执行本地 OCR，识别文字再进入统一 AI 处理管道。
      */
     private List<Candidate> fetchSource(AiSource source) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(source.getSourceUrl()).openConnection();
-        conn.setConnectTimeout(TIMEOUT_MS);
-        conn.setReadTimeout(TIMEOUT_MS);
-        conn.setRequestProperty("User-Agent", "NHYZ-XSG-SchoolHistoryBot/1.0 (校史馆AI采集)");
-        byte[] body = conn.getInputStream().readAllBytes();
+        URL url = new URL(source.getSourceUrl().trim());
+        if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol())) {
+            throw new BizException("采集来源仅支持 HTTP/HTTPS 地址");
+        }
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        byte[] body;
+        try {
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(Math.max(TIMEOUT_MS, 15000));
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
+            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml,image/*,application/pdf,*/*;q=0.8");
+            int status = conn.getResponseCode();
+            if (status >= 400) {
+                throw new BizException("来源返回 HTTP " + status + "，请检查网址、访问权限或网站防盗采集设置");
+            }
+            body = conn.getInputStream().readNBytes(30 * 1024 * 1024 + 1);
+        } finally {
+            conn.disconnect();
+        }
+        if (body.length > 30 * 1024 * 1024) {
+            throw new BizException("媒体来源超过 30MB 安全限制");
+        }
         String contentType = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase();
         String urlPath = source.getSourceUrl().toLowerCase().split("[?#]")[0];
+        boolean image = contentType.startsWith("image/")
+                || urlPath.matches(".*\\.(jpg|jpeg|png|bmp|gif|tif|tiff|webp)$");
+        boolean pdf = contentType.contains("pdf") || urlPath.endsWith(".pdf");
+        if (image || pdf) {
+            String suffix = pdf ? ".pdf" : urlPath.contains(".") ? urlPath.substring(urlPath.lastIndexOf('.')) : ".img";
+            java.nio.file.Path temp = java.nio.file.Files.createTempFile("xsg-ai-media-", suffix);
+            try {
+                java.nio.file.Files.write(temp, body);
+                String ocrText = ocrService.extractText(temp.toString()).trim();
+                if (ocrText.isEmpty()) {
+                    throw new BizException("图片或扫描件未识别出有效文字");
+                }
+                String fileName = urlPath.substring(urlPath.lastIndexOf('/') + 1);
+                String title = source.getSourceName() + " · " + (fileName.isBlank() ? "图片扫描资料" : fileName);
+                return List.of(new Candidate(title, source.getSourceUrl(), ocrText, source.getSourceName()));
+            } finally {
+                java.nio.file.Files.deleteIfExists(temp);
+            }
+        }
         boolean isRss = contentType.contains("xml")
                 || urlPath.endsWith(".xml") || urlPath.endsWith(".rss") || urlPath.endsWith(".atom");
         if (isRss) {
@@ -322,17 +380,15 @@ public class AiCollectServiceImpl implements AiCollectService {
      * href 相对路径以源 URL 为基址解析为绝对地址, javascript:/# 开头丢弃; 每源最多 {@link #MAX_HTML_PER_SOURCE} 条
      */
     private List<Candidate> parseHtmlList(byte[] body, AiSource source) throws Exception {
-        // 字符集检测: 先读 meta charset 声明, 无则按 UTF-8 试解码, 失败回退 GBK(政府网站多为 GBK)
         String html = decodeBody(body);
         List<Candidate> items = new ArrayList<>();
+        java.util.Set<String> mediaUrls = new java.util.LinkedHashSet<>();
         URL base = new URL(source.getSourceUrl());
         Matcher matcher = ANCHOR_PATTERN.matcher(html);
+        int articleCount = 0;
         while (matcher.find() && items.size() < MAX_HTML_PER_SOURCE) {
             String href = matcher.group(1).trim();
             String text = stripTags(matcher.group(2)).trim();
-            if (text.length() < 8) {
-                continue;
-            }
             if (href.startsWith("javascript:") || href.startsWith("#")) {
                 continue;
             }
@@ -342,10 +398,68 @@ public class AiCollectServiceImpl implements AiCollectService {
             } catch (Exception e) {
                 continue;
             }
-            // 列表页一般没有摘要, description 留空, 摘要生成时退化为用标题
-            items.add(new Candidate(text, absolute, "", source.getSourceName()));
+            String lowerUrl = absolute.toLowerCase().split("[?#]")[0];
+            if (lowerUrl.endsWith(".pdf")) {
+                mediaUrls.add(absolute);
+            }
+            if (text.length() >= 8) {
+                String description = "";
+                // 前 8 篇详情页继续抓取正文，使摘要、人物/事件/年份提取不再只有标题可用。
+                if (articleCount < 8 && !lowerUrl.matches(".*\\.(pdf|jpg|jpeg|png|gif|bmp|tif|tiff)$")) {
+                    articleCount++;
+                    try {
+                        description = fetchArticleText(absolute);
+                    } catch (Exception e) {
+                        log.debug("详情页正文抓取失败[{}]: {}", absolute, e.getMessage());
+                    }
+                }
+                items.add(new Candidate(text, absolute, description, source.getSourceName()));
+            }
+        }
+        Matcher images = IMAGE_PATTERN.matcher(html);
+        while (images.find()) {
+            try {
+                mediaUrls.add(new URL(base, images.group(1).trim()).toString());
+            } catch (Exception ignored) {
+            }
+        }
+        int mediaCount = 0;
+        for (String mediaUrl : mediaUrls) {
+            if (mediaCount++ >= MAX_MEDIA_PER_PAGE) {
+                break;
+            }
+            try {
+                AiSource mediaSource = new AiSource();
+                mediaSource.setSourceUrl(mediaUrl);
+                mediaSource.setSourceName(source.getSourceName() + " · 网页媒体");
+                mediaSource.setSectionCode(source.getSectionCode());
+                items.addAll(fetchSource(mediaSource));
+            } catch (Exception e) {
+                log.debug("网页媒体 OCR 跳过[{}]: {}", mediaUrl, e.getMessage());
+            }
         }
         return items;
+    }
+
+    /** 抓取详情页正文，移除脚本、样式和 HTML 标签，并限制正文大小防止异常页面耗尽内存。 */
+    private String fetchArticleText(String articleUrl) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(articleUrl).openConnection();
+        try {
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS * 2);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
+            if (conn.getResponseCode() >= 400) {
+                throw new BizException("详情页返回 HTTP " + conn.getResponseCode());
+            }
+            byte[] body = conn.getInputStream().readNBytes(5 * 1024 * 1024 + 1);
+            String html = decodeBody(body)
+                    .replaceAll("(?is)<(script|style|noscript)[^>]*>.*?</\\1>", "");
+            String text = stripTags(html).replaceAll("\\s+", " ").trim();
+            return text.substring(0, Math.min(20000, text.length()));
+        } finally {
+            conn.disconnect();
+        }
     }
 
     /**
@@ -395,8 +509,7 @@ public class AiCollectServiceImpl implements AiCollectService {
     }
 
     /**
-     * AI 摘要: 有描述时按标点(。！？；)分句, 含关键词的句子优先, 取前 2 句拼接截 120 字;
-     * 无描述时用标题生成一句话; 前缀【AI摘要】
+     * 规则摘要：按标点分句，优先保留关键词句并截取前两句；未调用大模型，前缀明确标为【规则摘要】
      */
     private String makeSummary(String title, String description, String sourceName, List<String> keywords) {
         String plain = description == null ? "" : stripTags(description).replaceAll("\\s+", " ").trim();
@@ -429,7 +542,7 @@ public class AiCollectServiceImpl implements AiCollectService {
                 body = body.substring(0, 120);
             }
         }
-        return "【AI摘要】" + body;
+        return "【规则摘要】" + body;
     }
 
     /**
@@ -489,22 +602,7 @@ public class AiCollectServiceImpl implements AiCollectService {
         return set;
     }
 
-    /**
-     * 内置演示源兜底: 由关键词拼装 2~3 条模拟素材(仅全系统无启用来源时触发)
-     */
-    private List<Candidate> demoCandidates(List<String> keywords) {
-        List<Candidate> demo = new ArrayList<>();
-        List<String> words = keywords.isEmpty() ? List.of("校史") : keywords;
-        int count = Math.min(3, Math.max(2, words.size()));
-        for (int i = 0; i < count; i++) {
-            String keyword = words.get(i % words.size());
-            String title = keyword + "相关资料汇编(演示" + (i + 1) + ")";
-            String description = "这是关于" + keyword + "的演示素材内容, 演示数据, 配置真实来源后替换。";
-            demo.add(new Candidate(title, null, description, "内置演示源"));
-        }
-        return demo;
-    }
-
+    /** 标签清洗只移除 HTML 标签，不改动史料正文。 */
     private String stripTags(String html) {
         return html == null ? "" : TAG_PATTERN.matcher(html).replaceAll("");
     }

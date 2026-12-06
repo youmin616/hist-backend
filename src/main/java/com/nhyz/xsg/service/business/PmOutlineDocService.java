@@ -37,7 +37,7 @@ public interface PmOutlineDocService extends IService<PmOutlineDoc> {
      * @param dto 文档内容(项目ID/类型/标题/正文)
      * @throws BizException 项目ID为空时抛出
      */
-    void saveNewVersion(OutlineSaveDTO dto);
+    Long saveNewVersion(OutlineSaveDTO dto);
 
     /**
      * 编辑(仅 DRAFT)

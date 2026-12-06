@@ -34,6 +34,7 @@ public class AiSourceController extends AiBaseController {
      */
     @GetMapping("/list")
     public R<List<AiSource>> list(@RequestParam(required = false) String sectionCode) {
+        requireAdmin();
         return R.ok(sourceService.listBySection(sectionCode));
     }
 
@@ -44,11 +45,12 @@ public class AiSourceController extends AiBaseController {
      */
     @PostMapping
     @OpLog(value = "新增探查来源", module = "AI探查")
+    @org.springframework.transaction.annotation.Transactional
     public R<Integer> create(@RequestBody AiSource source) {
         requireAdmin();
         String url = source.getSourceUrl() == null ? "" : source.getSourceUrl().trim();
-        // 多行批量录入：按换行/逗号拆分，逐条创建
-        String[] urls = url.split("[\\r\\n,，]+");
+        // 仅按换行拆分，保留网址查询参数中合法的逗号。
+        String[] urls = url.split("[\\r\\n]+");
         int created = 0;
         for (String u : urls) {
             String one = u.trim();

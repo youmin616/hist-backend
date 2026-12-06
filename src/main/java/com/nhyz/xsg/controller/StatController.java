@@ -103,4 +103,13 @@ public class StatController {
                                               @RequestParam(required = false) String endDate) {
         return R.ok(statService.updateStats(startDate, endDate));
     }
+
+    /**
+     * 指定板块统计（GET /stat/section?sectionCode，需登录）<br>
+     * 返回该板块的总访问量/今日访问量/已发布内容数，供板块编辑员首页差异化展示。
+     */
+    @GetMapping("/section")
+    public R<Map<String, Object>> sectionStats(@RequestParam(required = false) String sectionCode) {
+        return R.ok(statService.sectionStats(sectionCode));
+    }
 }

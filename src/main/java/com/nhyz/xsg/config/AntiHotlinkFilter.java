@@ -41,19 +41,38 @@ public class AntiHotlinkFilter extends HttpFilter {
         chain.doFilter(request, response);
     }
 
-    /** 判断 Referer 是否合法：同站点或白名单前缀匹配 */
+    /** 按协议、主机和端口判断来源，防止“合法域名.attacker.com”等前缀绕过。 */
     private boolean isAllowed(String referer, HttpServletRequest request) {
-        String host = request.getScheme() + "://" + request.getServerName();
-        if (referer.startsWith(host)) {
-            return true;
-        }
-        if (allowedReferers != null && !allowedReferers.isBlank()) {
-            for (String allowed : allowedReferers.split(",")) {
-                if (!allowed.isBlank() && referer.startsWith(allowed.trim())) {
-                    return true;
+        try {
+            java.net.URI source = java.net.URI.create(referer);
+            if (sameOrigin(source, request.getScheme(), request.getServerName(), request.getServerPort())) {
+                return true;
+            }
+            if (allowedReferers != null && !allowedReferers.isBlank()) {
+                for (String item : allowedReferers.split(",")) {
+                    if (item.isBlank()) {
+                        continue;
+                    }
+                    java.net.URI allowed = java.net.URI.create(item.trim());
+                    if (sameOrigin(source, allowed.getScheme(), allowed.getHost(), allowed.getPort())) {
+                        return true;
+                    }
                 }
             }
+            return false;
+        } catch (IllegalArgumentException e) {
+            return false;
         }
-        return false;
+    }
+
+    private boolean sameOrigin(java.net.URI source, String scheme, String host, int port) {
+        if (source.getScheme() == null || source.getHost() == null || host == null) {
+            return false;
+        }
+        int expectedPort = port >= 0 ? port : ("https".equalsIgnoreCase(scheme) ? 443 : 80);
+        int sourcePort = source.getPort() >= 0 ? source.getPort()
+                : ("https".equalsIgnoreCase(source.getScheme()) ? 443 : 80);
+        return source.getScheme().equalsIgnoreCase(scheme)
+                && source.getHost().equalsIgnoreCase(host) && sourcePort == expectedPort;
     }
 }

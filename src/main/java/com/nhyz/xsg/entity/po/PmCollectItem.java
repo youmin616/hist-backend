@@ -29,6 +29,9 @@ public class PmCollectItem {
     /** 板块编码（section_code） */
     private String sectionCode;
 
+    /** 已关联的资料ID（material_id） */
+    private Long materialId;
+
     /** 收资项名称（item_name） */
     private String itemName;
 

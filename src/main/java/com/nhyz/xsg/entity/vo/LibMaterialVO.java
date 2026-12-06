@@ -28,6 +28,9 @@ public class LibMaterialVO {
     /** 文件访问URL(联 sys_file) */
     private String fileUrl;
 
+    /** 云镜像状态: LOCAL/SUCCESS/FAIL（非数据库字段） */
+    private String cloudStatus;
+
     /** 标签(逗号分隔)（tags） */
     private String tags;
 
@@ -36,6 +39,9 @@ public class LibMaterialVO {
 
     /** 校庆届别(仅校庆分类使用, 如"90周年")（edition） */
     private String edition;
+
+    /** 校庆资料类型（anniversary_type） */
+    private String anniversaryType;
 
     /** 来源（source） */
     private String source;

@@ -28,10 +28,16 @@ public class AiSourceServiceImpl extends ServiceImpl<AiSourceMapper, AiSource>
 
     @Override
     public void createSource(AiSource source) {
-        if (!StringUtils.hasText(source.getSectionCode()) || !StringUtils.hasText(source.getSourceUrl())) {
-            throw new BizException("板块编码和来源URL不能为空");
+        validate(source);
+        Long duplicate = count(new LambdaQueryWrapper<AiSource>()
+                .eq(AiSource::getSectionCode, source.getSectionCode())
+                .eq(AiSource::getSourceUrl, source.getSourceUrl().trim()));
+        if (duplicate != null && duplicate > 0) {
+            throw new BizException("该板块下已存在相同来源地址");
         }
         source.setId(null);
+        source.setSourceName(source.getSourceName().trim());
+        source.setSourceUrl(source.getSourceUrl().trim());
         if (source.getStatus() == null) {
             source.setStatus(1);
         }
@@ -44,10 +50,30 @@ public class AiSourceServiceImpl extends ServiceImpl<AiSourceMapper, AiSource>
         if (exist == null) {
             throw new BizException("来源不存在");
         }
+        validate(source);
         source.setId(id);
+        source.setSourceName(source.getSourceName().trim());
+        source.setSourceUrl(source.getSourceUrl().trim());
         // 置空所属板块, 不允许通过更新接口变更板块归属
         source.setSectionCode(null);
         updateById(source);
+    }
+
+    /** 保存前拦截空名称和非法协议，避免无效来源在定时任务中反复报错。 */
+    private void validate(AiSource source) {
+        if (!StringUtils.hasText(source.getSectionCode()) || !StringUtils.hasText(source.getSourceUrl())
+                || !StringUtils.hasText(source.getSourceName())) {
+            throw new BizException("板块编码、来源名称和来源URL不能为空");
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(source.getSourceUrl().trim());
+            boolean http = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+            if (!http || uri.getHost() == null) {
+                throw new BizException("来源URL必须是包含域名的 HTTP/HTTPS 地址");
+            }
+        } catch (IllegalArgumentException e) {
+            throw new BizException("来源URL格式不正确: " + e.getMessage());
+        }
     }
 
     @Override

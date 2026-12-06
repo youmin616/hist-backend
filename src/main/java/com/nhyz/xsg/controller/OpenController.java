@@ -1,15 +1,20 @@
 package com.nhyz.xsg.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.SubmissionSaveDTO;
 import com.nhyz.xsg.entity.po.ColCampaign;
+import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.entity.po.SysRole;
+import com.nhyz.xsg.entity.po.SysUserRole;
 import com.nhyz.xsg.service.entity.ColCampaignService;
 import com.nhyz.xsg.service.business.ColSubmissionService;
 import com.nhyz.xsg.entity.vo.CampaignVO;
 import com.nhyz.xsg.entity.vo.DonorVO;
+import com.nhyz.xsg.entity.vo.PublicSubmissionVO;
 import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.service.entity.SysFileService;
 import jakarta.validation.Valid;
@@ -43,6 +48,10 @@ public class OpenController {
     private final SysFileService fileService;
     private final ColCampaignService campaignService;
     private final ColSubmissionService submissionService;
+    private final com.nhyz.xsg.service.entity.SysUserService userService;
+    private final com.nhyz.xsg.mapper.SysRoleMapper roleMapper;
+    private final com.nhyz.xsg.mapper.SysUserRoleMapper userRoleMapper;
+    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     /**
      * 公开文件上传（POST /open/upload，免登录）<br>
@@ -101,9 +110,62 @@ public class OpenController {
     }
 
     /**
+     * 公开征集记录分页（GET /open/submission/page，免登录）<br>
+     * 仅返回审核通过的记录和公开字段，可按 campaignId 筛选。
+     */
+    @GetMapping("/submission/page")
+    public R<PageResult<PublicSubmissionVO>> submissionPage(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) Long campaignId) {
+        Page<PublicSubmissionVO> page = submissionService.publicPageQuery(current, size, campaignId);
+        return R.ok(PageResult.of(page));
+    }
+
+    /**
      * 捐赠者名录（GET /open/donor/list，免登录）<br>
      * 返回已通过审核的投稿人名录，用于前台鸣谢展示。
      */
+    /**
+     * 公开注册（POST /open/register，免登录）<br>
+     * 注册成功后默认分配只读观察员(VIEWER)角色，可由管理员/内部审核员/全板块编辑员调整角色。
+     */
+    @PostMapping("/register")
+    public R<String> register(@RequestBody Map<String, String> body) {
+        String username = body.get("username");
+        String password = body.get("password");
+        String nickname = body.getOrDefault("nickname", username);
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            throw new BizException("用户名和密码不能为空");
+        }
+        if (!username.matches("[a-zA-Z0-9_]{3,20}")) {
+            throw new BizException("用户名需为 3-20 位字母/数字/下划线");
+        }
+        if (password.length() < 6) {
+            throw new BizException("密码至少 6 位");
+        }
+        Long count = userService.count(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getUsername, username));
+        if (count > 0) {
+            throw new BizException("用户名已存在");
+        }
+        SysUser user = new SysUser();
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setNickname(nickname);
+        user.setStatus(1);
+        userService.save(user);
+        // 默认只读观察员角色
+        SysRole viewer = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, "VIEWER"));
+        if (viewer != null) {
+            SysUserRole ur = new SysUserRole();
+            ur.setUserId(user.getId());
+            ur.setRoleId(viewer.getId());
+            userRoleMapper.insert(ur);
+        }
+        return R.ok("注册成功，默认角色为只读观察员，请等待管理员分配权限");
+    }
+
     @GetMapping("/donor/list")
     public R<List<DonorVO>> donorList() {
         return R.ok(submissionService.donorList());

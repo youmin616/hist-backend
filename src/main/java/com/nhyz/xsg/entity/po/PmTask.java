@@ -37,6 +37,24 @@ public class PmTask {
     /** 负责人ID（assignee_id） */
     private Long assigneeId;
 
+    /** 发布人ID（publisher_id） */
+    private Long publisherId;
+
+    /** 清单项JSON([{name,weight,done,date}])（checklist_json） */
+    private String checklistJson;
+
+    /** 执行人最新执行说明（execution_note） */
+    private String executionNote;
+
+    /** 执行凭证JSON：[{fileId,name,url}]（evidence_json） */
+    private String evidenceJson;
+
+    /** 实际开始时间（started_at） */
+    private LocalDateTime startedAt;
+
+    /** 实际完成时间（completed_at） */
+    private LocalDateTime completedAt;
+
     /** 开始日期（start_date） */
     private LocalDate startDate;
 

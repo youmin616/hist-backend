@@ -12,6 +12,9 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class SubmissionDetailVO extends SubmissionVO {
 
+    /** 命中词，逗号分隔，仅供后台人工复核 */
+    private String hitWords;
+
     /** 附件列表 */
     private List<FileItem> files;
 

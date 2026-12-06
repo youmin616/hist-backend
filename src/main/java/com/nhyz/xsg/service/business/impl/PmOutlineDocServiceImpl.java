@@ -14,6 +14,7 @@ import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -31,9 +32,17 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         implements PmOutlineDocService {
 
     private final SysUserMapper sysUserMapper;
+    private final com.nhyz.xsg.service.business.PmAccessService accessService;
+    private final com.nhyz.xsg.service.entity.PmOutlineEventService eventService;
+
+    /** 纲要写权限：项目负责人或拥有 OUTLINE 权限的本项目成员。 */
+    private void requireOutlinePermission(Long projectId) {
+        accessService.requirePermission(projectId, "OUTLINE");
+    }
 
     @Override
     public List<OutlineListVO> listVersions(Long projectId, String docType) {
+        accessService.requireMember(projectId);
         List<PmOutlineDoc> docs = list(new LambdaQueryWrapper<PmOutlineDoc>()
                 .eq(PmOutlineDoc::getProjectId, projectId)
                 .eq(PmOutlineDoc::getDocType, docType)
@@ -69,14 +78,22 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         if (doc == null) {
             throw new BizException("文档不存在");
         }
+        accessService.requireMember(doc.getProjectId());
         return doc;
     }
 
     @Override
-    public void saveNewVersion(OutlineSaveDTO dto) {
+    public Long saveNewVersion(OutlineSaveDTO dto) {
         if (dto.getProjectId() == null) {
             throw new BizException("项目ID不能为空");
         }
+        if (!List.of("OUTLINE", "DESIGN").contains(dto.getDocType())) {
+            throw new BizException("文档类型仅支持 OUTLINE 建设纲要或 DESIGN 设计方向");
+        }
+        if (!StringUtils.hasText(dto.getTitle())) {
+            throw new BizException("文档标题不能为空");
+        }
+        requireOutlinePermission(dto.getProjectId());
         PmOutlineDoc latest = getOne(new LambdaQueryWrapper<PmOutlineDoc>()
                 .eq(PmOutlineDoc::getProjectId, dto.getProjectId())
                 .eq(PmOutlineDoc::getDocType, dto.getDocType())
@@ -95,6 +112,9 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         doc.setStatus(PmOutlineDoc.STATUS_DRAFT);
         doc.setCreatorId(SecurityUtil.getUserId());
         save(doc);
+        eventService.record(doc, "VERSION_CREATE", "创建纲要 V" + nextVersion,
+                dto.getTitle() + (StringUtils.hasText(dto.getRemark()) ? "；" + dto.getRemark() : ""));
+        return doc.getId();
     }
 
     @Override
@@ -106,10 +126,16 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         if (!List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY).contains(doc.getStatus())) {
             throw new BizException("仅草稿或修改中状态可编辑");
         }
+        requireOutlinePermission(doc.getProjectId());
+        if (!StringUtils.hasText(dto.getTitle())) {
+            throw new BizException("文档标题不能为空");
+        }
         doc.setTitle(dto.getTitle());
         doc.setContent(dto.getContent());
         doc.setRemark(dto.getRemark());
         updateById(doc);
+        eventService.record(doc, "CONTENT_UPDATE", "更新纲要 V" + doc.getVersionNo(),
+                StringUtils.hasText(dto.getRemark()) ? dto.getRemark() : "更新标题、结构化内容或版本说明");
     }
 
     @Override
@@ -119,6 +145,11 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
             throw new BizException("文档不存在");
         }
         String current = doc.getStatus();
+        if (PmOutlineDoc.STATUS_REVIEWING.equals(status)) {
+            requireOutlinePermission(doc.getProjectId());
+        } else {
+            accessService.requirePermission(doc.getProjectId(), "REVIEW");
+        }
         // 白名单式流转: 提交审核 DRAFT/MODIFY→REVIEWING; 定稿 REVIEWING→FINAL; 退回修改 REVIEWING→MODIFY
         boolean allowed = (List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY).contains(current)
                     && PmOutlineDoc.STATUS_REVIEWING.equals(status))
@@ -130,6 +161,14 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         }
         doc.setStatus(status);
         updateById(doc);
+        String title = switch (status) {
+            case PmOutlineDoc.STATUS_REVIEWING -> "提交方案审核";
+            case PmOutlineDoc.STATUS_FINAL -> "审核通过并定稿锁定";
+            case PmOutlineDoc.STATUS_MODIFY -> "审核退回修改";
+            default -> "状态更新为 " + status;
+        };
+        eventService.record(doc, "STATUS_" + status, title,
+                "状态由 " + current + " 变更为 " + status);
     }
 
     @Override
@@ -141,6 +180,7 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         if (!PmOutlineDoc.STATUS_DRAFT.equals(doc.getStatus())) {
             throw new BizException("仅草稿状态可删除");
         }
+        requireOutlinePermission(doc.getProjectId());
         removeById(id);
     }
 }

@@ -46,6 +46,9 @@ public class SubmissionVO {
     /** 审核意见（audit_remark） */
     private String auditRemark;
 
+    /** 敏感内容标记: 1命中 0未命中 */
+    private Integer sensitiveFlag;
+
     /** 捐赠人信息（donor_info） */
     private String donorInfo;
 

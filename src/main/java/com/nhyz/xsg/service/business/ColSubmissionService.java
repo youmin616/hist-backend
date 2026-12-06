@@ -6,13 +6,14 @@ import com.nhyz.xsg.entity.dto.AuditDTO;
 import com.nhyz.xsg.entity.dto.SubmissionSaveDTO;
 import com.nhyz.xsg.entity.po.ColSubmission;
 import com.nhyz.xsg.entity.vo.DonorVO;
+import com.nhyz.xsg.entity.vo.PublicSubmissionVO;
 import com.nhyz.xsg.entity.vo.SubmissionDetailVO;
 import com.nhyz.xsg.entity.vo.SubmissionVO;
 
 import java.util.List;
 
 /**
- * 征集投稿服务接口: 公众投稿、后台审核与捐赠人公示
+ * 征集投稿服务接口: 公众投稿、后台审核、公开征集记录与捐赠人公示
  */
 public interface ColSubmissionService extends IService<ColSubmission> {
 
@@ -27,6 +28,16 @@ public interface ColSubmissionService extends IService<ColSubmission> {
      * @return 投稿分页 VO
      */
     Page<SubmissionVO> pageQuery(long current, long size, Long campaignId, String status, String materialType);
+
+    /**
+     * 公开征集记录分页，仅查询审核通过的投稿并返回脱敏字段。
+     *
+     * @param current    页码
+     * @param size       每页大小
+     * @param campaignId 征集活动ID(可空)
+     * @return 公开征集记录分页
+     */
+    Page<PublicSubmissionVO> publicPageQuery(long current, long size, Long campaignId);
 
     /**
      * 详情(含附件)
