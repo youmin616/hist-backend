@@ -546,7 +546,7 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
                         ? List.of()
                         : fileIds.stream().filter(id -> id != null).distinct().toList();
         if (ids.isEmpty()) {
-            return Map.of();
+            return java.util.Collections.emptyMap();
         }
         return sysFileMapper.selectBatchIds(ids).stream()
                 .collect(Collectors.toMap(SysFile::getId, Function.identity(), (a, b) -> a));

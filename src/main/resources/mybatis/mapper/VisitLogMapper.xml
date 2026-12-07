@@ -22,7 +22,7 @@
     </select>
 
     <select id="selectVisitTrend" resultType="map">
-        SELECT visit_date AS visitDate,
+        SELECT visit_date AS "visitDate",
                COALESCE(COUNT(*), 0) AS count
         FROM visit_log
         WHERE visit_date &gt;= #{startDate}
@@ -31,7 +31,7 @@
     </select>
 
     <select id="selectHotSections" resultType="map">
-        SELECT COALESCE(NULLIF(section_code, ''), 'HOME') AS sectionCode,
+        SELECT COALESCE(NULLIF(section_code, ''), 'HOME') AS "sectionCode",
                COALESCE(COUNT(*), 0) AS count
         FROM visit_log
         GROUP BY COALESCE(NULLIF(section_code, ''), 'HOME')
@@ -42,6 +42,7 @@
         SELECT EXTRACT(HOUR FROM create_time)::INT AS hour,
                COALESCE(COUNT(*), 0) AS count
         FROM visit_log
+        WHERE create_time IS NOT NULL
         GROUP BY EXTRACT(HOUR FROM create_time)
     </select>
 

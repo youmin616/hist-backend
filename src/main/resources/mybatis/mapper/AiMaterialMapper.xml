@@ -42,7 +42,7 @@
     </select>
 
     <select id="selectSectionCounts" resultType="java.util.Map">
-        SELECT section_code AS sectionCode, COUNT(*) AS count
+        SELECT section_code AS "sectionCode", COUNT(*) AS count
         FROM ai_material
         WHERE deleted = 0
         GROUP BY section_code

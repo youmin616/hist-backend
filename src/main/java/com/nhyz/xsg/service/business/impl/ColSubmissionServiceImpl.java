@@ -74,7 +74,7 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
                 records.stream().map(ColSubmission::getCampaignId).distinct().toList();
         Map<Long, ColCampaign> campaignMap =
                 campaignIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : campaignMapper.selectBatchIds(campaignIds).stream()
                                 .collect(Collectors.toMap(ColCampaign::getId, Function.identity()));
 
@@ -82,7 +82,7 @@ public class ColSubmissionServiceImpl extends ServiceImpl<ColSubmissionMapper, C
         List<Long> submissionIds = records.stream().map(ColSubmission::getId).toList();
         Map<Long, Long> fileCountMap =
                 submissionIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : submissionFileMapper.selectCountsBySubmissionIds(submissionIds).stream()
                                 .collect(
                                         Collectors.toMap(

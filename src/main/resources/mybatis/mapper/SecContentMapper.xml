@@ -97,7 +97,7 @@
     </select>
 
     <select id="selectContentStatusCounts" resultType="map">
-        SELECT section_id AS sectionId,
+        SELECT section_id AS "sectionId",
                status AS status,
                COALESCE(COUNT(*), 0) AS count
         FROM sec_content

@@ -31,7 +31,7 @@
     </select>
 
     <select id="selectUpdateStatsByUser" resultType="map">
-        SELECT COALESCE(username, '系统') AS userName,
+        SELECT COALESCE(username, '系统') AS "userName",
                COALESCE(COUNT(*), 0) AS count
         FROM sys_operation_log
         WHERE (request_url LIKE '%/sec/content%'

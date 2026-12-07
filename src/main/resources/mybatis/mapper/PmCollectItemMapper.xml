@@ -23,7 +23,7 @@
     </select>
 
     <select id="selectStats" resultType="map">
-        SELECT section_code AS sectionCode,
+        SELECT section_code AS "sectionCode",
                status AS status,
                COALESCE(COUNT(*), 0) AS cnt
         FROM pm_collect_item

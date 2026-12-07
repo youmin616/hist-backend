@@ -80,7 +80,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         List<String> codes = records.stream().map(AiMaterial::getSectionCode).distinct().toList();
         Map<String, SecSection> sectionMap =
                 codes.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : baseMapper.selectSectionsByCodes(codes).stream()
                                 .collect(
                                         Collectors.toMap(SecSection::getCode, Function.identity()));
@@ -93,7 +93,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
                         .toList();
         Map<Long, SysUser> assigneeMap =
                 assigneeIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sysUserMapper.selectBatchIds(assigneeIds).stream()
                                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
 
@@ -106,7 +106,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
                                     BeanUtils.copyProperties(m, vo);
                                     SecSection section = sectionMap.get(m.getSectionCode());
                                     vo.setSectionName(section != null ? section.getName() : null);
-                                    // 历史素材允许未分派负责人，null 键查询不可变 Map 会抛出空指针。
+                                    // 历史素材允许未分派负责人，空负责人直接返回 null。
                                     SysUser assignee =
                                             m.getAssigneeId() == null
                                                     ? null
@@ -321,7 +321,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         // 批量查板块名称, 供统计结果展示
         Map<String, SecSection> sectionMap =
                 codes.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : baseMapper.selectSectionsByCodes(codes).stream()
                                 .collect(
                                         Collectors.toMap(SecSection::getCode, Function.identity()));

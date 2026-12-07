@@ -51,7 +51,7 @@
     </select>
 
     <select id="selectSubmissionCountsByCampaignIds" resultType="map">
-        SELECT campaign_id AS campaignId,
+        SELECT campaign_id AS "campaignId",
                COALESCE(COUNT(*), 0) AS cnt
         FROM col_submission
         WHERE deleted = 0

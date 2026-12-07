@@ -27,8 +27,8 @@ xsg:
   backup:
     # 数据库备份文件存放目录
     dir: ./backups
-    # 本机 pg_dump 路径; 已加入 PATH 时可直接写 pg_dump
-    pg-dump: pg_dump
+    # 本机 PostgreSQL 16 的 pg_dump 路径；Linux 环境改为 pg_dump 即可
+    pg-dump: "C:\\Program Files\\PostgreSQL\\16\\bin\\pg_dump.exe"
     # 每日全量备份 cron（Spring 六字段：秒 分 时 日 月 周），每天凌晨 03:20 触发
     daily-cron: "0 20 3 * * ?"
     # 每月全量备份 cron（六字段：秒 分 时 日 月 周），每月 1 号凌晨 03:40 触发

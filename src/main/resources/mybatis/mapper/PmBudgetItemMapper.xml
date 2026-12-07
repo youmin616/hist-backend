@@ -41,7 +41,7 @@
     </select>
 
     <select id="sumUsedByProjectIds" resultType="map">
-        SELECT project_id AS pid, COALESCE(SUM(used_amount), 0) AS usedTotal
+        SELECT project_id AS pid, COALESCE(SUM(used_amount), 0) AS "usedTotal"
         FROM pm_budget_item
         WHERE deleted = 0
           AND project_id IN

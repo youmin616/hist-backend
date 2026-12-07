@@ -13,7 +13,7 @@ spring:
     name: xsg-server
   profiles:
     # 激活的环境配置：dev 开发 / prod 生产，对应 application-dev.yml / application-prod.yml
-    active: prod
+    active: dev
   servlet:
     multipart:
       # 单个上传文件大小上限（资料库附件、征集材料等）

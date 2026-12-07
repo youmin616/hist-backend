@@ -3,7 +3,7 @@
 <mapper namespace="com.nhyz.xsg.mapper.ColSubmissionFileMapper">
 
     <select id="selectCountsBySubmissionIds" resultType="map">
-        SELECT submission_id AS submissionId,
+        SELECT submission_id AS "submissionId",
                COALESCE(COUNT(*), 0) AS cnt
         FROM col_submission_file
         WHERE submission_id IN

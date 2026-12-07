@@ -371,7 +371,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                         .toList();
         Map<Long, SysUser> userMap =
                 operatorIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sysUserMapper.selectBatchIds(operatorIds).stream()
                                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
         return versions.stream()
@@ -467,7 +467,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         List<Long> sectionIds = records.stream().map(SecContent::getSectionId).distinct().toList();
         Map<Long, SecSection> sectionMap =
                 sectionIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sectionMapper.selectBatchIds(sectionIds).stream()
                                 .collect(Collectors.toMap(SecSection::getId, Function.identity()));
         List<Long> userIds =
@@ -479,7 +479,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                         .toList();
         Map<Long, SysUser> userMap =
                 userIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sysUserMapper.selectBatchIds(userIds).stream()
                                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
         List<Long> coverIds =
@@ -490,7 +490,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                         .toList();
         Map<Long, SysFile> coverMap =
                 coverIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sysFileMapper.selectBatchIds(coverIds).stream()
                                 .collect(Collectors.toMap(SysFile::getId, Function.identity()));
 

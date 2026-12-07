@@ -56,7 +56,7 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
                         .toList();
         Map<Long, SysUser> userMap =
                 creatorIds.isEmpty()
-                        ? Map.of()
+                        ? java.util.Collections.emptyMap()
                         : sysUserMapper.selectBatchIds(creatorIds).stream()
                                 .collect(Collectors.toMap(SysUser::getId, Function.identity()));
         return docs.stream()
