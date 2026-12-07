@@ -43,14 +43,14 @@
     </select>
 
     <select id="selectUpdateStatsByMonth" resultType="map">
-        SELECT DATE_FORMAT(create_time, '%Y-%m') AS month,
+        SELECT TO_CHAR(create_time, 'YYYY-MM') AS month,
                COALESCE(COUNT(*), 0) AS count
         FROM sys_operation_log
         WHERE (request_url LIKE '%/sec/content%'
                OR request_url LIKE '%/lib/material%')
           AND create_time &gt;= #{startTime}
           AND create_time &lt; #{endTime}
-        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        GROUP BY TO_CHAR(create_time, 'YYYY-MM')
         ORDER BY month ASC
     </select>
 </mapper>

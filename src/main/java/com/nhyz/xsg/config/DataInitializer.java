@@ -109,32 +109,18 @@ public class DataInitializer implements CommandLineRunner {
 
     /** 兼容老库: lib_material 增加校庆届别 edition 列(不存在才 ALTER) */
     private void initLibMaterialEditionColumn() {
-        Integer count =
-                jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'lib_material' AND COLUMN_NAME = 'edition'",
-                        Integer.class);
-        if (count != null && count == 0) {
-            jdbcTemplate.execute(
-                    "ALTER TABLE lib_material ADD COLUMN edition VARCHAR(32) DEFAULT NULL COMMENT '校庆届别(仅校庆分类使用)' AFTER year");
-            log.info("lib_material 已补充 edition 列");
-        }
+        addColumnIfMissing("lib_material", "edition", "VARCHAR(32) DEFAULT NULL");
         // 案例库字段: 版式/结构/亮点
-        addColumnIfMissing(
-                "lib_material", "layout_style", "VARCHAR(64) DEFAULT NULL COMMENT '案例版式'");
-        addColumnIfMissing(
-                "lib_material", "structure_desc", "VARCHAR(500) DEFAULT NULL COMMENT '案例结构'");
-        addColumnIfMissing(
-                "lib_material", "highlights", "VARCHAR(500) DEFAULT NULL COMMENT '案例亮点'");
+        addColumnIfMissing("lib_material", "layout_style", "VARCHAR(64) DEFAULT NULL");
+        addColumnIfMissing("lib_material", "structure_desc", "VARCHAR(500) DEFAULT NULL");
+        addColumnIfMissing("lib_material", "highlights", "VARCHAR(500) DEFAULT NULL");
         // AI 素材结构化线索字段: 人物/事件/年份(NER 提取)
-        addColumnIfMissing(
-                "ai_material", "persons", "VARCHAR(500) DEFAULT NULL COMMENT '人物线索(逗号分隔)'");
-        addColumnIfMissing(
-                "ai_material", "events", "VARCHAR(500) DEFAULT NULL COMMENT '事件线索(逗号分隔)'");
-        addColumnIfMissing(
-                "ai_material", "years", "VARCHAR(128) DEFAULT NULL COMMENT '年份线索(逗号分隔)'");
+        addColumnIfMissing("ai_material", "persons", "VARCHAR(500) DEFAULT NULL");
+        addColumnIfMissing("ai_material", "events", "VARCHAR(500) DEFAULT NULL");
+        addColumnIfMissing("ai_material", "years", "VARCHAR(128) DEFAULT NULL");
         // 板块图标字段(动态板块用)
-        addColumnIfMissing("sec_section", "icon", "VARCHAR(16) DEFAULT NULL COMMENT '板块图标(emoji)'");
-        addColumnIfMissing("sec_section", "intro", "VARCHAR(255) DEFAULT NULL COMMENT '展馆导览板块简介'");
+        addColumnIfMissing("sec_section", "icon", "VARCHAR(16) DEFAULT NULL");
+        addColumnIfMissing("sec_section", "intro", "VARCHAR(255) DEFAULT NULL");
         // 旧库只补空值，不覆盖用户已经修改过的图标或简介。
         Map<String, String[]> presentation = new LinkedHashMap<>();
         presentation.put("HISTORY", new String[] {"⛩", "百年学府的岁月足迹，从创校到今天的办学历程"});
@@ -147,102 +133,78 @@ public class DataInitializer implements CommandLineRunner {
         presentation.forEach(
                 (code, values) ->
                         jdbcTemplate.update(
-                                "UPDATE sec_section SET icon=IF(NULLIF(icon,'') IS NULL,?,icon), intro=IF(NULLIF(intro,'') IS NULL,?,intro) WHERE code=?",
+                                """
+                                UPDATE sec_section
+                                   SET icon = CASE WHEN NULLIF(icon, '') IS NULL THEN ? ELSE icon END,
+                                       intro = CASE WHEN NULLIF(intro, '') IS NULL THEN ? ELSE intro END
+                                 WHERE code = ?
+                                """,
                                 values[0],
                                 values[1],
                                 code));
-        addColumnIfMissing(
-                "portal_page", "device_config_json", "LONGTEXT DEFAULT NULL COMMENT '多终端配置JSON'");
+        addColumnIfMissing("portal_page", "device_config_json", "TEXT DEFAULT NULL");
         // 任务发布人与清单项字段
-        addColumnIfMissing("pm_task", "publisher_id", "BIGINT DEFAULT NULL COMMENT '发布人ID'");
-        addColumnIfMissing(
-                "pm_task",
-                "checklist_json",
-                "TEXT DEFAULT NULL COMMENT '清单项JSON([{name,weight,done,date}])'");
-        addColumnIfMissing("pm_task", "execution_note", "TEXT DEFAULT NULL COMMENT '执行人最新执行说明'");
-        addColumnIfMissing("pm_task", "evidence_json", "TEXT DEFAULT NULL COMMENT '执行凭证JSON'");
-        addColumnIfMissing("pm_task", "started_at", "DATETIME DEFAULT NULL COMMENT '实际开始时间'");
-        addColumnIfMissing("pm_task", "completed_at", "DATETIME DEFAULT NULL COMMENT '实际完成时间'");
+        addColumnIfMissing("pm_task", "publisher_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("pm_task", "checklist_json", "TEXT DEFAULT NULL");
+        addColumnIfMissing("pm_task", "execution_note", "TEXT DEFAULT NULL");
+        addColumnIfMissing("pm_task", "evidence_json", "TEXT DEFAULT NULL");
+        addColumnIfMissing("pm_task", "started_at", "TIMESTAMP DEFAULT NULL");
+        addColumnIfMissing("pm_task", "completed_at", "TIMESTAMP DEFAULT NULL");
         // 预算按单个科目提交和审核，不使用整项目一次性审核。
         addColumnIfMissing(
-                "pm_budget_item",
-                "review_status",
-                "VARCHAR(16) NOT NULL DEFAULT 'DRAFT' COMMENT '单项审核状态'");
-        addColumnIfMissing(
-                "pm_budget_item", "review_remark", "VARCHAR(500) DEFAULT NULL COMMENT '审核意见'");
-        addColumnIfMissing("pm_budget_item", "submitter_id", "BIGINT DEFAULT NULL COMMENT '提交人ID'");
-        addColumnIfMissing(
-                "pm_budget_item", "submit_time", "DATETIME DEFAULT NULL COMMENT '提交审核时间'");
-        addColumnIfMissing("pm_budget_item", "reviewer_id", "BIGINT DEFAULT NULL COMMENT '审核人ID'");
-        addColumnIfMissing("pm_budget_item", "review_time", "DATETIME DEFAULT NULL COMMENT '审核时间'");
+                "pm_budget_item", "review_status", "VARCHAR(16) NOT NULL DEFAULT 'DRAFT'");
+        addColumnIfMissing("pm_budget_item", "review_remark", "VARCHAR(500) DEFAULT NULL");
+        addColumnIfMissing("pm_budget_item", "submitter_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("pm_budget_item", "submit_time", "TIMESTAMP DEFAULT NULL");
+        addColumnIfMissing("pm_budget_item", "reviewer_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("pm_budget_item", "review_time", "TIMESTAMP DEFAULT NULL");
         // 项目成员岗位与权限分离：duty 存岗位，permission 存权限
-        addColumnIfMissing(
-                "pm_project_member",
-                "permission",
-                "VARCHAR(32) DEFAULT NULL COMMENT '权限(BUDGET预算/OUTLINE纲要/TASK任务/REVIEW审核)'");
+        addColumnIfMissing("pm_project_member", "permission", "VARCHAR(32) DEFAULT NULL");
         // 校史馆项目：超级管理员默认成为初始项目负责人
         ensureAdminDirector();
         // 预算审批状态
-        addColumnIfMissing(
-                "pm_project",
-                "budget_status",
-                "VARCHAR(16) NOT NULL DEFAULT 'EDITING' COMMENT '预算审批状态'");
+        addColumnIfMissing("pm_project", "budget_status", "VARCHAR(16) NOT NULL DEFAULT 'EDITING'");
         // 合同功能补齐：结构化校庆资料、收资关联、AI 分派、文件摘要与云镜像。
+        addColumnIfMissing("lib_material", "anniversary_type", "VARCHAR(32) DEFAULT NULL");
+        addColumnIfMissing("pm_collect_item", "material_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("ai_material", "assignee_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("ai_material", "assigned_at", "TIMESTAMP DEFAULT NULL");
+        addColumnIfMissing("ai_material", "file_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("ai_material", "content_id", "BIGINT DEFAULT NULL");
+        addColumnIfMissing("sys_file", "file_hash", "CHAR(64) DEFAULT NULL");
+        addColumnIfMissing("sys_file", "cloud_key", "VARCHAR(500) DEFAULT NULL");
         addColumnIfMissing(
-                "lib_material",
-                "anniversary_type",
-                "VARCHAR(32) DEFAULT NULL COMMENT '校庆资料类型: VIDEO/DOC/GUEST/ACTIVITY/RETURN'");
+                "sys_file", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
+        addColumnIfMissing("backup_record", "cloud_key", "VARCHAR(500) DEFAULT NULL");
         addColumnIfMissing(
-                "pm_collect_item", "material_id", "BIGINT DEFAULT NULL COMMENT '关联资料库资料ID'");
-        addColumnIfMissing(
-                "ai_material", "assignee_id", "BIGINT DEFAULT NULL COMMENT '自动分派的板块负责人ID'");
-        addColumnIfMissing("ai_material", "assigned_at", "DATETIME DEFAULT NULL COMMENT '分派时间'");
-        addColumnIfMissing("ai_material", "file_id", "BIGINT DEFAULT NULL COMMENT '本地原始图片或扫描件ID'");
-        addColumnIfMissing("ai_material", "content_id", "BIGINT DEFAULT NULL COMMENT '已生成的板块内容ID'");
-        addColumnIfMissing(
-                "sys_file", "file_hash", "CHAR(64) DEFAULT NULL COMMENT '文件内容SHA-256摘要'");
-        addColumnIfMissing(
-                "sys_file", "cloud_key", "VARCHAR(500) DEFAULT NULL COMMENT 'S3兼容云存储对象键'");
-        addColumnIfMissing(
-                "sys_file",
-                "cloud_status",
-                "VARCHAR(16) NOT NULL DEFAULT 'LOCAL' COMMENT '云镜像状态: LOCAL/SUCCESS/FAIL'");
-        addColumnIfMissing(
-                "backup_record", "cloud_key", "VARCHAR(500) DEFAULT NULL COMMENT '云端备份对象键'");
-        addColumnIfMissing(
-                "backup_record",
-                "cloud_status",
-                "VARCHAR(16) NOT NULL DEFAULT 'LOCAL' COMMENT '云端状态: LOCAL/SUCCESS/FAIL'");
+                "backup_record", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
         // 敏感内容只作风险标记，最终发布仍必须经过人工审核。
-        addColumnIfMissing(
-                "sec_content",
-                "sensitive_flag",
-                "TINYINT NOT NULL DEFAULT 0 COMMENT '是否命中敏感内容: 1是 0否'");
-        addColumnIfMissing(
-                "sec_content", "hit_words", "VARCHAR(500) DEFAULT NULL COMMENT '内部可见的敏感命中词'");
-        addColumnIfMissing(
-                "col_submission",
-                "sensitive_flag",
-                "TINYINT NOT NULL DEFAULT 0 COMMENT '是否命中敏感内容: 1是 0否'");
-        addColumnIfMissing(
-                "col_submission", "hit_words", "VARCHAR(500) DEFAULT NULL COMMENT '内部可见的敏感命中词'");
+        addColumnIfMissing("sec_content", "sensitive_flag", "SMALLINT NOT NULL DEFAULT 0");
+        addColumnIfMissing("sec_content", "hit_words", "VARCHAR(500) DEFAULT NULL");
+        addColumnIfMissing("col_submission", "sensitive_flag", "SMALLINT NOT NULL DEFAULT 0");
+        addColumnIfMissing("col_submission", "hit_words", "VARCHAR(500) DEFAULT NULL");
         // 操作日志哈希链用于发现删除或篡改，历史空哈希在校验时单独标识。
-        addColumnIfMissing(
-                "sys_operation_log", "prev_hash", "CHAR(64) DEFAULT NULL COMMENT '上一条日志哈希'");
-        addColumnIfMissing(
-                "sys_operation_log", "log_hash", "CHAR(64) DEFAULT NULL COMMENT '当前日志哈希'");
+        addColumnIfMissing("sys_operation_log", "prev_hash", "CHAR(64) DEFAULT NULL");
+        addColumnIfMissing("sys_operation_log", "log_hash", "CHAR(64) DEFAULT NULL");
     }
 
-    /** 通用补列: 列不存在才 ALTER TABLE ADD COLUMN */
+    /** 通用补列: 列不存在才 ALTER TABLE ADD COLUMN（PostgreSQL information_schema） */
     private void addColumnIfMissing(String table, String column, String ddl) {
         Integer count =
                 jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+                        """
+                        SELECT COUNT(*)
+                          FROM information_schema.columns
+                         WHERE table_schema = current_schema()
+                           AND table_name = ?
+                           AND column_name = ?
+                        """,
                         Integer.class,
-                        table,
-                        column);
+                        table.toLowerCase(),
+                        column.toLowerCase());
         if (count != null && count == 0) {
-            jdbcTemplate.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + ddl);
+            jdbcTemplate.execute(
+                    "ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS " + column + " " + ddl);
             log.info("{} 已补充 {} 列", table, column);
         }
     }
@@ -559,19 +521,21 @@ public class DataInitializer implements CommandLineRunner {
         jdbcTemplate.execute(
                 """
                 CREATE TABLE IF NOT EXISTS pm_outline_event (
-                    id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-                    outline_id BIGINT NOT NULL COMMENT '纲要版本ID',
-                    project_id BIGINT NOT NULL COMMENT '项目ID',
-                    event_type VARCHAR(32) NOT NULL COMMENT '事件类型',
-                    title VARCHAR(255) NOT NULL COMMENT '事件标题',
-                    description TEXT DEFAULT NULL COMMENT '事件详情',
-                    operator_id BIGINT DEFAULT NULL COMMENT '操作人ID',
-                    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
-                    PRIMARY KEY (id),
-                    KEY idx_outline_time (outline_id, create_time),
-                    KEY idx_project (project_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='方案设计过程事件表'
+                    id BIGINT GENERATED BY DEFAULT AS IDENTITY,
+                    outline_id BIGINT NOT NULL,
+                    project_id BIGINT NOT NULL,
+                    event_type VARCHAR(32) NOT NULL,
+                    title VARCHAR(255) NOT NULL,
+                    description TEXT DEFAULT NULL,
+                    operator_id BIGINT DEFAULT NULL,
+                    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id)
+                )
                 """);
+        jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_pm_outline_event_outline_id_create_time ON pm_outline_event (outline_id, create_time)");
+        jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_pm_outline_event_project_id ON pm_outline_event (project_id)");
     }
 
     private void insertSource(String sectionCode, String sourceName, String sourceUrl) {

@@ -166,7 +166,7 @@ public class StatServiceImpl implements StatService {
 
     @Override
     public List<HourCountVO> visitHours() {
-        // 用 MySQL HOUR() 按小时分组
+        // 用 EXTRACT(HOUR FROM ...) 按小时分组
         Map<Integer, Long> countMap = new HashMap<>();
         for (Map<String, Object> row : visitLogMapper.selectVisitHours()) {
             countMap.put(

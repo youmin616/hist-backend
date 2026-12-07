@@ -1,5 +1,6 @@
 package com.nhyz.xsg.entity.po;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -41,6 +42,7 @@ public class OpsTicket {
     /** 流程状态（status） */
     private String status;
     /** 登记时间（create_time） */
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
     /** 首次响应时间（response_time） */
     private LocalDateTime responseTime;
@@ -59,6 +61,7 @@ public class OpsTicket {
     /** 登记人ID（creator_id） */
     private Long creatorId;
     /** 更新时间（update_time） */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
     /** 登记人昵称（非数据库字段） */

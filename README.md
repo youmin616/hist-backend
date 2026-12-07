@@ -6,7 +6,7 @@
 
 - Java 17 + Spring Boot 3.3.5
 - Spring Security + JWT (jjwt 0.12.6)
-- MyBatis-Plus 3.5.7 + MySQL 8
+- MyBatis-Plus 3.5.7 + PostgreSQL
 - Lombok
 
 ## 启动方式
@@ -32,19 +32,19 @@ java -jar target/xsg-server-1.0.0.jar
 - `application-dev.yml`：开发环境（datasource、上传目录、日志、备份配置）
 - `application-prod.yml`：生产环境占位（数据库密码用 `${DB_PASSWORD:}` 环境变量注入）
 
-默认连接 `jdbc:mysql://localhost:3306/xsg`，账号 `root`，密码见 `application-dev.yml`。
-如本地 MySQL 密码不同，修改 `application-dev.yml` 中：
+默认连接 `jdbc:postgresql://localhost:5432/xsg`，账号 `postgres`，密码见 `application-dev.yml`。
+如本地 PostgreSQL 密码不同，修改 `application-dev.yml` 中：
 
 ```yaml
 spring:
   datasource:
-    username: root
+    username: postgres
     password: 123456   # 改成你的密码
 ```
 
-无需手动建库建表：
-- 连接串带 `createDatabaseIfNotExist=true`，库 `xsg` 不存在会自动创建；
-- `spring.sql.init.mode: always` 会执行 `src/main/resources/sql/schema.sql`，全部为 `CREATE TABLE IF NOT EXISTS`，幂等安全；
+建库建表：
+- PostgreSQL **不会**自动建库，请先执行：`CREATE DATABASE xsg;`
+- `spring.sql.init.mode: always` 会执行 `src/main/resources/sql/schema.sql`（PostgreSQL 方言），全部为 `CREATE TABLE IF NOT EXISTS`，幂等安全；
 - 首次启动时 `DataInitializer` 自动插入 4 个内置角色（ADMIN/AUDITOR/EDITOR/VIEWER）、管理员账号、7 个板块、默认项目与门户设置。
 
 ## 默认账号

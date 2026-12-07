@@ -37,7 +37,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 本地 ZIP 备份实现：mysqldump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。
+ * 本地 ZIP 备份实现：pg_dump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。
  * 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
  */
 @Slf4j
@@ -52,8 +52,8 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
     @Value("${xsg.backup.dir}")
     private String backupDir;
 
-    @Value("${xsg.backup.mysqldump}")
-    private String mysqldump;
+    @Value("${xsg.backup.pg-dump}")
+    private String pgDump;
 
     @Value("${xsg.upload-dir}")
     private String uploadDir;
@@ -89,9 +89,9 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         record.setCloudStatus(BackupRecord.CLOUD_LOCAL);
         try {
             String dbName = parseDbName(datasourceUrl);
-            sqlFile = Files.createTempFile(dir, ".mysqldump-", ".sql");
-            processLog = Files.createTempFile(dir, ".mysqldump-", ".log");
-            runMysqldump(sqlFile, processLog, dbName);
+            sqlFile = Files.createTempFile(dir, ".pgdump-", ".sql");
+            processLog = Files.createTempFile(dir, ".pgdump-", ".log");
+            runPgDump(sqlFile, processLog, dbName);
             BackupStats stats = writeBackupZip(target, sqlFile, dbName, type, now);
 
             record.setStatus(BackupRecord.STATUS_SUCCESS);
@@ -134,26 +134,36 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         return record;
     }
 
-    /** mysqldump 使用一致性快照，错误输出重定向到临时日志以避免进程管道阻塞。 */
-    private void runMysqldump(Path sqlFile, Path processLog, String dbName) throws Exception {
+    /** pg_dump 导出纯 SQL，错误输出重定向到临时日志以避免进程管道阻塞。 */
+    private void runPgDump(Path sqlFile, Path processLog, String dbName) throws Exception {
+        HostPort hostPort = parseHostPort(datasourceUrl);
         List<String> command =
                 List.of(
-                        mysqldump,
-                        "-u" + username,
-                        "-p" + password,
-                        "--single-transaction",
-                        "--result-file=" + sqlFile.toAbsolutePath(),
-                        dbName);
-        Process process =
+                        pgDump,
+                        "-h",
+                        hostPort.host(),
+                        "-p",
+                        hostPort.port(),
+                        "-U",
+                        username,
+                        "-d",
+                        dbName,
+                        "-f",
+                        sqlFile.toAbsolutePath().toString(),
+                        "--no-owner",
+                        "--no-acl");
+        ProcessBuilder builder =
                 new ProcessBuilder(command)
                         .redirectErrorStream(true)
-                        .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()))
-                        .start();
+                        .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()));
+        // 通过环境变量传密码，避免出现在进程参数中
+        builder.environment().put("PGPASSWORD", password == null ? "" : password);
+        Process process = builder.start();
         boolean finished = process.waitFor(120, TimeUnit.SECONDS);
         if (!finished) {
             process.destroyForcibly();
             process.waitFor(5, TimeUnit.SECONDS);
-            throw new BizException("mysqldump 备份超时(120秒)，进程已终止");
+            throw new BizException("pg_dump 备份超时(120秒)，进程已终止");
         }
         if (Thread.currentThread().isInterrupted()) {
             throw new BizException("备份线程被中断");
@@ -161,10 +171,10 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         String processMessage = new String(Files.readAllBytes(processLog), StandardCharsets.UTF_8);
         if (process.exitValue() != 0) {
             throw new BizException(
-                    "mysqldump 退出码=" + process.exitValue() + ", " + summarize(processMessage));
+                    "pg_dump 退出码=" + process.exitValue() + ", " + summarize(processMessage));
         }
         if (!Files.isRegularFile(sqlFile) || Files.size(sqlFile) == 0) {
-            throw new BizException("mysqldump 未生成有效 SQL 文件, " + summarize(processMessage));
+            throw new BizException("pg_dump 未生成有效 SQL 文件, " + summarize(processMessage));
         }
     }
 
@@ -299,6 +309,37 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         }
         return dbName;
     }
+
+    /** 从 JDBC URL 解析 host/port，缺省为 localhost:5432。 */
+    private HostPort parseHostPort(String url) {
+        String withoutPrefix = url.substring(url.indexOf("://") + 3);
+        int slash = withoutPrefix.indexOf('/');
+        String hostPort = slash >= 0 ? withoutPrefix.substring(0, slash) : withoutPrefix;
+        if (hostPort.isBlank()) {
+            return new HostPort("localhost", "5432");
+        }
+        // 忽略 user@host 形式中的 user
+        int at = hostPort.lastIndexOf('@');
+        if (at >= 0) {
+            hostPort = hostPort.substring(at + 1);
+        }
+        if (hostPort.startsWith("[")) {
+            int end = hostPort.indexOf(']');
+            String host = hostPort.substring(1, end);
+            String port = "5432";
+            if (end + 1 < hostPort.length() && hostPort.charAt(end + 1) == ':') {
+                port = hostPort.substring(end + 2);
+            }
+            return new HostPort(host, port);
+        }
+        int colon = hostPort.lastIndexOf(':');
+        if (colon >= 0) {
+            return new HostPort(hostPort.substring(0, colon), hostPort.substring(colon + 1));
+        }
+        return new HostPort(hostPort, "5432");
+    }
+
+    private record HostPort(String host, String port) {}
 
     private String summarize(String value) {
         if (value == null) {
