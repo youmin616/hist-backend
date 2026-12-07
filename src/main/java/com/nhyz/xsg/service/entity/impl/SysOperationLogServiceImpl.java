@@ -35,7 +35,7 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         // 历史空哈希日志不作为前驱；第一条新链日志的 prevHash 保持为空。
         SysOperationLog previous = baseMapper.selectLatestHashed();
         operationLog.setPrevHash(previous == null ? null : previous.getLogHash());
-        // 数据库字段为 DATETIME(秒精度)，写入前截断，避免保存前后纳秒不同导致误报。
+        // 数据库字段为 TIMESTAMP(秒精度)，写入前截断，避免保存前后纳秒不同导致误报。
         operationLog.setCreateTime(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         operationLog.setLogHash(calculateHash(operationLog));
         return save(operationLog);

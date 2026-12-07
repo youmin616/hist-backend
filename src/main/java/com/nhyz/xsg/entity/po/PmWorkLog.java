@@ -1,6 +1,8 @@
 package com.nhyz.xsg.entity.po;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -37,5 +39,6 @@ public class PmWorkLog {
     private LocalDate logDate;
 
     /** 创建时间（create_time） */
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 }

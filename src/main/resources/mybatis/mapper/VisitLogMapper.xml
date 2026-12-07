@@ -39,10 +39,10 @@
     </select>
 
     <select id="selectVisitHours" resultType="map">
-        SELECT HOUR(create_time) AS hour,
+        SELECT EXTRACT(HOUR FROM create_time)::INT AS hour,
                COALESCE(COUNT(*), 0) AS count
         FROM visit_log
-        GROUP BY HOUR(create_time)
+        GROUP BY EXTRACT(HOUR FROM create_time)
     </select>
 
     <select id="selectAllOrderByIdDesc" resultType="com.nhyz.xsg.entity.po.VisitLog">

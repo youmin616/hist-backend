@@ -13,7 +13,7 @@ spring:
     name: xsg-server
   profiles:
     # 激活的环境配置：dev 开发 / prod 生产，对应 application-dev.yml / application-prod.yml
-    active: dev
+    active: prod
   servlet:
     multipart:
       # 单个上传文件大小上限（资料库附件、征集材料等）
@@ -22,7 +22,8 @@ spring:
       max-request-size: 50MB
   sql:
     init:
-      # 每次启动执行建表脚本；schema.sql 内均为 CREATE TABLE IF NOT EXISTS，幂等可重复执行
+      # 每次启动执行建表脚本；schema.sql 为 PostgreSQL 方言，均为 CREATE TABLE IF NOT EXISTS，幂等可重复执行
+      # 注意：请先手动创建数据库（CREATE DATABASE xsg;），PostgreSQL 不会像 MySQL 那样自动建库
       mode: always
       schema-locations: classpath:sql/schema.sql
       # 表已存在等错误忽略，保证老库启动不受影响

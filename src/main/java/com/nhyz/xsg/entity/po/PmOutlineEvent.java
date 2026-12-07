@@ -1,5 +1,6 @@
 package com.nhyz.xsg.entity.po;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -29,6 +30,7 @@ public class PmOutlineEvent {
     /** 操作人ID（operator_id） */
     private Long operatorId;
     /** 操作时间（create_time） */
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
     /** 操作人昵称（非数据库字段） */
     @TableField(exist = false)

@@ -4,19 +4,12 @@
 # ============================================================
 spring:
   datasource:
-    # MySQL 8.x 驱动
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    # 连接串参数说明：
-    #   createDatabaseIfNotExist=true  数据库 xsg 不存在时自动创建（便于首次部署）
-    #   useUnicode/characterEncoding   统一使用 UTF-8，避免中文乱码
-    #   serverTimezone=Asia/Shanghai   显式指定时区，避免 CST 时区歧义导致连接失败
-    #   useSSL=false                   内网部署关闭 SSL，消除证书告警
-    #   allowPublicKeyRetrieval=true   允许客户端向服务端请求 RSA 公钥，解决 caching_sha2_password 认证握手问题
-    url: jdbc:mysql://localhost:3306/xsg?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    # 生产环境通过环境变量注入密码: export DB_PASSWORD=xxx
-    # ${DB_PASSWORD:} 冒号后为空默认值：未设置环境变量时密码为空，避免明文入库到配置中
-    password: ${DB_PASSWORD:}
+    # PostgreSQL 驱动
+    driver-class-name: org.postgresql.Driver
+    # 连接串说明：请先手动创建库 CREATE DATABASE xsg;
+    url: jdbc:postgresql://127.0.0.1:5432/xsg
+    username: postgres
+    password: "1a!23456"
 
 # ============================ 日志配置 ============================
 logging:
@@ -31,16 +24,16 @@ xsg:
   backup:
     # 数据库备份文件存放目录
     dir: ./backups
-    # 生产(Linux)环境 mysqldump 通常在 PATH 中
-    mysqldump: mysqldump
+    # 生产(Linux)环境 pg_dump 通常在 PATH 中
+    pg-dump: pg_dump
     # 每日全量备份 cron（Spring 六字段：秒 分 时 日 月 周），每天凌晨 03:20 触发
     daily-cron: "0 20 3 * * ?"
     # 每月全量备份 cron（六字段：秒 分 时 日 月 周），每月 1 号凌晨 03:40 触发
     monthly-cron: "0 40 3 1 * ?"
-  # 生产环境通过环境变量注入，不在仓库保存云端密钥；五项全部配置后才启用
+  # S3 兼容云镜像：五项全部填写后才启用；留空则备份仅保留本地
   cloud:
-    endpoint: ${XSG_CLOUD_ENDPOINT:}
-    bucket: ${XSG_CLOUD_BUCKET:}
-    region: ${XSG_CLOUD_REGION:}
-    access-key: ${XSG_CLOUD_ACCESS_KEY:}
-    secret-key: ${XSG_CLOUD_SECRET_KEY:}
+    endpoint: ""
+    bucket: ""
+    region: ""
+    access-key: ""
+    secret-key: ""
