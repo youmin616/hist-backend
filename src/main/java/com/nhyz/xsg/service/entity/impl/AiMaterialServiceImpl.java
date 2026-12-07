@@ -106,7 +106,11 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
                                     BeanUtils.copyProperties(m, vo);
                                     SecSection section = sectionMap.get(m.getSectionCode());
                                     vo.setSectionName(section != null ? section.getName() : null);
-                                    SysUser assignee = assigneeMap.get(m.getAssigneeId());
+                                    // 历史素材允许未分派负责人，null 键查询不可变 Map 会抛出空指针。
+                                    SysUser assignee =
+                                            m.getAssigneeId() == null
+                                                    ? null
+                                                    : assigneeMap.get(m.getAssigneeId());
                                     vo.setAssigneeNickname(
                                             assignee != null ? assignee.getNickname() : null);
                                     return vo;
