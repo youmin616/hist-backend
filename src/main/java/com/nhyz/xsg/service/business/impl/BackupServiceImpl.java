@@ -37,8 +37,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 本地 ZIP 备份实现：pg_dump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。
- * 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
+ * 本地 ZIP 备份实现：pg_dump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
  */
 @Slf4j
 @Service

@@ -173,11 +173,9 @@ public class DataInitializer implements CommandLineRunner {
         addColumnIfMissing("ai_material", "content_id", "BIGINT DEFAULT NULL");
         addColumnIfMissing("sys_file", "file_hash", "CHAR(64) DEFAULT NULL");
         addColumnIfMissing("sys_file", "cloud_key", "VARCHAR(500) DEFAULT NULL");
-        addColumnIfMissing(
-                "sys_file", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
+        addColumnIfMissing("sys_file", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
         addColumnIfMissing("backup_record", "cloud_key", "VARCHAR(500) DEFAULT NULL");
-        addColumnIfMissing(
-                "backup_record", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
+        addColumnIfMissing("backup_record", "cloud_status", "VARCHAR(16) NOT NULL DEFAULT 'LOCAL'");
         // 敏感内容只作风险标记，最终发布仍必须经过人工审核。
         addColumnIfMissing("sec_content", "sensitive_flag", "SMALLINT NOT NULL DEFAULT 0");
         addColumnIfMissing("sec_content", "hit_words", "VARCHAR(500) DEFAULT NULL");
