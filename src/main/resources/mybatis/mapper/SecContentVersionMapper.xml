@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SecContentVersionMapper">
+
+    <select id="selectByContentId" resultType="com.nhyz.xsg.entity.po.SecContentVersion">
+        SELECT *
+        FROM sec_content_version
+        WHERE content_id = #{contentId}
+        ORDER BY version_no DESC
+    </select>
+
+    <select id="selectLatestVersionNo" resultType="java.lang.Integer">
+        SELECT version_no
+        FROM sec_content_version
+        WHERE content_id = #{contentId}
+        ORDER BY version_no DESC
+        LIMIT 1
+    </select>
+</mapper>

@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 资料库列表项视图(含文件URL)
- */
+/** 资料库列表项视图(含文件URL) */
 @Data
 public class LibMaterialVO {
 

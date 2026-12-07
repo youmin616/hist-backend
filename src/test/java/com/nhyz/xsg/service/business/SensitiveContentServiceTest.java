@@ -1,8 +1,8 @@
 package com.nhyz.xsg.service.business;
 
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
 
 /** 敏感内容扫描的纯单元测试，不依赖数据库或 Spring 容器。 */
 class SensitiveContentServiceTest {

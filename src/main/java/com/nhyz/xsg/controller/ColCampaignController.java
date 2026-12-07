@@ -4,12 +4,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.entity.po.ColCampaign;
-import com.nhyz.xsg.service.entity.ColCampaignService;
-import com.nhyz.xsg.entity.vo.CampaignVO;
 import com.nhyz.xsg.entity.dto.StatusDTO;
+import com.nhyz.xsg.entity.po.ColCampaign;
+import com.nhyz.xsg.entity.vo.CampaignVO;
+import com.nhyz.xsg.service.entity.ColCampaignService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,9 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 征集活动管理(后台)
- */
+/** 征集活动管理(后台) */
 @RestController
 @RequestMapping("/col/campaign")
 @RequiredArgsConstructor
@@ -35,17 +36,16 @@ public class ColCampaignController {
      * 参数：current/size 分页；title 标题模糊、status 状态可选过滤。
      */
     @GetMapping("/page")
-    public R<PageResult<CampaignVO>> page(@RequestParam(defaultValue = "1") long current,
-                                          @RequestParam(defaultValue = "10") long size,
-                                          @RequestParam(required = false) String title,
-                                          @RequestParam(required = false) String status) {
+    public R<PageResult<CampaignVO>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String status) {
         Page<CampaignVO> page = campaignService.pageQuery(current, size, title, status);
         return R.ok(PageResult.of(page));
     }
 
-    /**
-     * 查询征集活动详情（GET /col/campaign/{id}，需登录）
-     */
+    /** 查询征集活动详情（GET /col/campaign/{id}，需登录） */
     @GetMapping("/{id}")
     public R<ColCampaign> getById(@PathVariable Long id) {
         ColCampaign campaign = campaignService.getById(id);
@@ -88,9 +88,7 @@ public class ColCampaignController {
         return R.ok();
     }
 
-    /**
-     * 删除征集活动（DELETE /col/campaign/{id}，需登录）
-     */
+    /** 删除征集活动（DELETE /col/campaign/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除征集活动", module = "征集管理")
     public R<Void> delete(@PathVariable Long id) {

@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * AI采集统计返回视图
- */
+/** AI采集统计返回视图 */
 @Data
 public class AiStatsVO {
 
@@ -31,9 +29,7 @@ public class AiStatsVO {
     /** 分板块统计 */
     private List<SectionCount> bySection;
 
-    /**
-     * 分板块计数
-     */
+    /** 分板块计数 */
     @Data
     public static class SectionCount {
         /** 板块编码（section_code） */

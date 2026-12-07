@@ -1,11 +1,12 @@
 package com.nhyz.xsg.service.entity.impl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.nhyz.xsg.entity.po.AiSource;
 import com.nhyz.xsg.exception.BizException;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /** 采集来源 URL 校验测试。 */
 class AiSourceServiceImplTest {

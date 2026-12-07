@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.LibMaterialMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.LibMaterial">
+        SELECT *
+        FROM lib_material
+        WHERE deleted = 0
+        <if test="category != null and category.trim() != ''">
+            AND category = #{category}
+        </if>
+        <if test="title != null and title.trim() != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="year != null and year.trim() != ''">
+            AND year = #{year}
+        </if>
+        <if test="sourceType != null and sourceType.trim() != ''">
+            AND source_type = #{sourceType}
+        </if>
+        <if test="anniversaryType != null and anniversaryType.trim() != ''">
+            AND anniversary_type = #{anniversaryType}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByKeyword" resultType="com.nhyz.xsg.entity.po.LibMaterial">
+        SELECT *
+        FROM lib_material
+        WHERE deleted = 0
+          AND (title LIKE CONCAT('%', #{keyword}, '%')
+               OR description LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCategoryCounts" resultType="map">
+        SELECT category AS category,
+               COALESCE(COUNT(*), 0) AS count
+        FROM lib_material
+        WHERE deleted = 0
+        GROUP BY category
+        ORDER BY count DESC
+    </select>
+</mapper>

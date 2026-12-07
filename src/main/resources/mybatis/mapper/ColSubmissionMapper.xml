@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.ColSubmissionMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.ColSubmission">
+        SELECT *
+        FROM col_submission
+        WHERE deleted = 0
+        <if test="campaignId != null">
+            AND campaign_id = #{campaignId}
+        </if>
+        <if test="status != null and status.trim() != ''">
+            AND status = #{status}
+        </if>
+        <if test="materialType != null and materialType.trim() != ''">
+            AND material_type = #{materialType}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectPublicPage" resultType="com.nhyz.xsg.entity.po.ColSubmission">
+        SELECT *
+        FROM col_submission
+        WHERE deleted = 0 AND status = 'APPROVED'
+        <if test="campaignId != null">
+            AND campaign_id = #{campaignId}
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="countByCampaignId" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM col_submission
+        WHERE deleted = 0 AND campaign_id = #{campaignId}
+    </select>
+
+    <select id="countByStatus" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM col_submission
+        WHERE deleted = 0 AND status = #{status}
+    </select>
+
+    <select id="countDonors" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(DISTINCT contributor_name), 0)
+        FROM col_submission
+        WHERE deleted = 0
+          AND status = 'APPROVED'
+          AND is_anonymous = 0
+          AND contributor_name IS NOT NULL
+          AND TRIM(contributor_name) != ''
+    </select>
+
+    <select id="selectSubmissionCountsByCampaignIds" resultType="map">
+        SELECT campaign_id AS campaignId,
+               COALESCE(COUNT(*), 0) AS cnt
+        FROM col_submission
+        WHERE deleted = 0
+          AND campaign_id IN
+          <foreach collection="campaignIds" item="campaignId" open="(" separator="," close=")">
+              #{campaignId}
+          </foreach>
+        GROUP BY campaign_id
+    </select>
+
+    <select id="selectDonorCounts" resultType="map">
+        SELECT contributor_name AS name,
+               COALESCE(COUNT(*), 0) AS count
+        FROM col_submission
+        WHERE deleted = 0
+          AND status = 'APPROVED'
+          AND is_anonymous = 0
+          AND contributor_name IS NOT NULL
+          AND contributor_name != ''
+        GROUP BY contributor_name
+        ORDER BY count DESC
+    </select>
+
+    <select id="selectCollectionTrend" resultType="map">
+        SELECT DATE(create_time) AS day,
+               COALESCE(COUNT(*), 0) AS count
+        FROM col_submission
+        WHERE deleted = 0
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt; #{endTime}
+        GROUP BY DATE(create_time)
+    </select>
+</mapper>

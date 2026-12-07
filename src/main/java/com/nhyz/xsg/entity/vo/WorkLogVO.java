@@ -5,9 +5,7 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 工作日志列表项视图(含任务名/填写人)
- */
+/** 工作日志列表项视图(含任务名/填写人) */
 @Data
 public class WorkLogVO {
 

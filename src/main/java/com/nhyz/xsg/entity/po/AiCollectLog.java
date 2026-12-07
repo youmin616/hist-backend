@@ -3,19 +3,19 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * AI采集运行日志
- */
+/** AI采集运行日志 */
 @Data
 @TableName("ai_collect_log")
 public class AiCollectLog {
 
     /** 触发方式: 手动 / 定时 */
     public static final String TRIGGER_MANUAL = "MANUAL";
+
     public static final String TRIGGER_SCHEDULED = "SCHEDULED";
 
     /** 主键（id） */

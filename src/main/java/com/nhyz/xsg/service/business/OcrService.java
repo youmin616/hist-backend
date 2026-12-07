@@ -1,8 +1,6 @@
 package com.nhyz.xsg.service.business;
 
-/**
- * OCR 识别服务接口: 识别老照片/纸质扫描件中的文字
- */
+/** OCR 识别服务接口: 识别老照片/纸质扫描件中的文字 */
 public interface OcrService {
 
     /**

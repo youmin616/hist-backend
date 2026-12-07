@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * 手动触发AI采集请求参数
- */
+/** 手动触发AI采集请求参数 */
 @Data
 public class CollectTriggerDTO {
 

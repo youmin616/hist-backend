@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.VisitLogMapper">
+
+    <select id="countByVisitDate" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM visit_log
+        WHERE visit_date = #{visitDate}
+    </select>
+
+    <select id="countBySectionCodeAndVisitDate" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM visit_log
+        <where>
+            <if test="sectionCode != null and sectionCode.trim() != ''">
+                AND section_code = #{sectionCode}
+            </if>
+            <if test="visitDate != null">
+                AND visit_date = #{visitDate}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectVisitTrend" resultType="map">
+        SELECT visit_date AS visitDate,
+               COALESCE(COUNT(*), 0) AS count
+        FROM visit_log
+        WHERE visit_date &gt;= #{startDate}
+          AND visit_date &lt;= #{endDate}
+        GROUP BY visit_date
+    </select>
+
+    <select id="selectHotSections" resultType="map">
+        SELECT COALESCE(NULLIF(section_code, ''), 'HOME') AS sectionCode,
+               COALESCE(COUNT(*), 0) AS count
+        FROM visit_log
+        GROUP BY COALESCE(NULLIF(section_code, ''), 'HOME')
+        ORDER BY count DESC
+    </select>
+
+    <select id="selectVisitHours" resultType="map">
+        SELECT HOUR(create_time) AS hour,
+               COALESCE(COUNT(*), 0) AS count
+        FROM visit_log
+        GROUP BY HOUR(create_time)
+    </select>
+
+    <select id="selectAllOrderByIdDesc" resultType="com.nhyz.xsg.entity.po.VisitLog">
+        SELECT *
+        FROM visit_log
+        ORDER BY id DESC
+    </select>
+</mapper>

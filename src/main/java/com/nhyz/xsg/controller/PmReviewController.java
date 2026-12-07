@@ -1,14 +1,14 @@
 package com.nhyz.xsg.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.PmOutlineDoc;
 import com.nhyz.xsg.exception.BizException;
-import com.nhyz.xsg.mapper.PmOutlineDocMapper;
 import com.nhyz.xsg.service.business.PmBudgetItemService;
 import com.nhyz.xsg.service.business.PmOutlineDocService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -25,7 +25,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PmReviewController {
 
-    private final PmOutlineDocMapper outlineDocMapper;
     private final PmOutlineDocService outlineDocService;
     private final PmBudgetItemService budgetItemService;
     private final com.nhyz.xsg.service.business.PmAccessService accessService;
@@ -36,9 +35,7 @@ public class PmReviewController {
         requireReviewPermission(projectId);
         Map<String, Object> result = new HashMap<>();
         result.put("budgetItems", budgetItemService.pendingReview(projectId));
-        result.put("outlines", outlineDocMapper.selectList(new LambdaQueryWrapper<PmOutlineDoc>()
-                .eq(PmOutlineDoc::getProjectId, projectId)
-                .eq(PmOutlineDoc::getStatus, "REVIEWING")));
+        result.put("outlines", outlineDocService.listReviewing(projectId));
         return R.ok(result);
     }
 
@@ -58,7 +55,7 @@ public class PmReviewController {
     @OpLog(value = "纲要方案审核", module = "方案审核")
     @PutMapping("/outline/{id}")
     public R<Void> reviewOutline(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        PmOutlineDoc doc = outlineDocMapper.selectById(id);
+        PmOutlineDoc doc = outlineDocService.getById(id);
         if (doc == null) {
             throw new BizException("纲要不存在");
         }

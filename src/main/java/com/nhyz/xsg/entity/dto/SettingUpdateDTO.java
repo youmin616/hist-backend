@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * 门户设置更新请求参数
- */
+/** 门户设置更新请求参数 */
 @Data
 public class SettingUpdateDTO {
 

@@ -5,11 +5,13 @@ import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.LibMaterial;
-import com.nhyz.xsg.exception.BizException;
-import com.nhyz.xsg.service.entity.LibMaterialService;
 import com.nhyz.xsg.entity.vo.CategoryCountVO;
 import com.nhyz.xsg.entity.vo.LibMaterialVO;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.service.entity.LibMaterialService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,9 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 资料库管理
- */
+/** 资料库管理 */
 @RestController
 @RequestMapping("/lib/material")
 @RequiredArgsConstructor
@@ -38,14 +38,17 @@ public class LibMaterialController {
      * 参数：current/size 分页；category 分类、title 标题模糊、year 年份、sourceType 来源类型可选过滤。
      */
     @GetMapping("/page")
-    public R<PageResult<LibMaterialVO>> page(@RequestParam(defaultValue = "1") long current,
-                                             @RequestParam(defaultValue = "10") long size,
-                                             @RequestParam(required = false) String category,
-                                             @RequestParam(required = false) String title,
-                                             @RequestParam(required = false) String year,
-                                             @RequestParam(required = false) String sourceType,
-                                             @RequestParam(required = false) String anniversaryType) {
-        Page<LibMaterialVO> page = materialService.pageQuery(current, size, category, title, year, sourceType, anniversaryType);
+    public R<PageResult<LibMaterialVO>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String year,
+            @RequestParam(required = false) String sourceType,
+            @RequestParam(required = false) String anniversaryType) {
+        Page<LibMaterialVO> page =
+                materialService.pageQuery(
+                        current, size, category, title, year, sourceType, anniversaryType);
         return R.ok(PageResult.of(page));
     }
 
@@ -80,9 +83,7 @@ public class LibMaterialController {
         return R.ok();
     }
 
-    /**
-     * 删除资料（DELETE /lib/material/{id}，需登录）
-     */
+    /** 删除资料（DELETE /lib/material/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除资料", module = "资料库")
     public R<Void> delete(@PathVariable Long id) {

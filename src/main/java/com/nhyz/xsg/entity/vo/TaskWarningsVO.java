@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 任务预警返回视图
- */
+/** 任务预警返回视图 */
 @Data
 public class TaskWarningsVO {
 

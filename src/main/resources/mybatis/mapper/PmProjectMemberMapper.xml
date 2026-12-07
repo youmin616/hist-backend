@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmProjectMemberMapper">
+
+    <select id="selectProjectIdsByUserId" resultType="java.lang.Long">
+        SELECT DISTINCT project_id
+        FROM pm_project_member
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="countByProjectIdAndUserId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="selectByProjectIdAndUserId" resultType="com.nhyz.xsg.entity.po.PmProjectMember">
+        SELECT *
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="countDirector" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND user_id = #{userId}
+          AND duty = 'DIRECTOR'
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmProjectMember">
+        SELECT *
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectInitialDirector" resultType="com.nhyz.xsg.entity.po.PmProjectMember">
+        SELECT *
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND duty = 'DIRECTOR'
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+    <select id="countDuplicate" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND user_id = #{userId}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+</mapper>

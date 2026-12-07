@@ -8,19 +8,20 @@ import com.nhyz.xsg.entity.vo.OutlineListVO;
 
 import java.util.List;
 
-/**
- * 项目大纲文档服务接口: 按 docType 多版本管理展陈大纲
- */
+/** 项目大纲文档服务接口: 按 docType 多版本管理展陈大纲 */
 public interface PmOutlineDocService extends IService<PmOutlineDoc> {
 
     /**
      * 版本列表(不含 content, versionNo 倒序)
      *
      * @param projectId 项目ID
-     * @param docType   文档类型
+     * @param docType 文档类型
      * @return 版本概要列表(含创建人昵称)
      */
     List<OutlineListVO> listVersions(Long projectId, String docType);
+
+    /** 指定项目下待审核的纲要版本。 */
+    List<PmOutlineDoc> listReviewing(Long projectId);
 
     /**
      * 完整单条(含 content)
@@ -42,7 +43,7 @@ public interface PmOutlineDocService extends IService<PmOutlineDoc> {
     /**
      * 编辑(仅 DRAFT)
      *
-     * @param id  文档ID
+     * @param id 文档ID
      * @param dto 修改内容
      * @throws BizException 文档不存在或非草稿状态时抛出
      */
@@ -51,7 +52,7 @@ public interface PmOutlineDocService extends IService<PmOutlineDoc> {
     /**
      * 状态流转 DRAFT→REVIEWING→FINAL
      *
-     * @param id     文档ID
+     * @param id 文档ID
      * @param status 目标状态
      * @throws BizException 文档不存在或流转不合法时抛出
      */

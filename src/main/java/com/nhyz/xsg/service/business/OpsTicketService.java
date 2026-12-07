@@ -8,8 +8,13 @@ import com.nhyz.xsg.entity.po.OpsTicket;
 /** 运维工单登记、SLA与闭环流程服务。 */
 public interface OpsTicketService extends IService<OpsTicket> {
 
-    Page<OpsTicket> pageQuery(long current, long size, String keyword, String ticketType,
-                              Integer ticketLevel, String status);
+    Page<OpsTicket> pageQuery(
+            long current,
+            long size,
+            String keyword,
+            String ticketType,
+            Integer ticketLevel,
+            String status);
 
     OpsTicket getDetail(Long id);
 

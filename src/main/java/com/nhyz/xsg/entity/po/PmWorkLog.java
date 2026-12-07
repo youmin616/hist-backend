@@ -3,14 +3,13 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 工作日志
- */
+/** 工作日志 */
 @Data
 @TableName("pm_work_log")
 public class PmWorkLog {

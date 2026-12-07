@@ -1,14 +1,16 @@
 package com.nhyz.xsg.controller;
 
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.service.business.StatService;
 import com.nhyz.xsg.entity.vo.DashboardVO;
 import com.nhyz.xsg.entity.vo.DateCountVO;
 import com.nhyz.xsg.entity.vo.HotSectionVO;
 import com.nhyz.xsg.entity.vo.HourCountVO;
 import com.nhyz.xsg.entity.vo.SectionContentStatVO;
 import com.nhyz.xsg.entity.vo.VisitSourceVO;
+import com.nhyz.xsg.service.business.StatService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,9 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 数据统计报表
- */
+/** 数据统计报表 */
 @RestController
 @RequestMapping("/stat")
 @RequiredArgsConstructor
@@ -41,9 +41,10 @@ public class StatController {
      * 参数 days：统计最近 N 天，默认 30；返回按日期的访问量序列。
      */
     @GetMapping("/visit")
-    public R<List<DateCountVO>> visitTrend(@RequestParam(defaultValue = "30") int days,
-                                           @RequestParam(required = false) String startDate,
-                                           @RequestParam(required = false) String endDate) {
+    public R<List<DateCountVO>> visitTrend(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
         return R.ok(statService.visitTrend(days, startDate, endDate));
     }
 
@@ -56,9 +57,10 @@ public class StatController {
      * 参数 days：统计天数，默认 30、上限 90；按 col_submission.create_time 分组，补零返回。
      */
     @GetMapping("/collection")
-    public R<List<DateCountVO>> collectionTrend(@RequestParam(defaultValue = "30") int days,
-                                                @RequestParam(required = false) String startDate,
-                                                @RequestParam(required = false) String endDate) {
+    public R<List<DateCountVO>> collectionTrend(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
         return R.ok(statService.collectionTrend(days, startDate, endDate));
     }
 
@@ -99,8 +101,9 @@ public class StatController {
      * 按操作人/按月聚合板块内容与资料库的更新操作数，返回 {byUser, byMonth}。
      */
     @GetMapping("/update-stats")
-    public R<Map<String, Object>> updateStats(@RequestParam(required = false) String startDate,
-                                              @RequestParam(required = false) String endDate) {
+    public R<Map<String, Object>> updateStats(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
         return R.ok(statService.updateStats(startDate, endDate));
     }
 

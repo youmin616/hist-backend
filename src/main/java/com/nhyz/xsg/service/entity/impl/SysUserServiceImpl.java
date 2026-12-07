@@ -1,21 +1,23 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.PasswordDTO;
+import com.nhyz.xsg.entity.dto.RegisterDTO;
 import com.nhyz.xsg.entity.dto.UserSaveDTO;
 import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.entity.po.SysUserRole;
 import com.nhyz.xsg.entity.po.SysUserSection;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.SysRoleMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.mapper.SysUserRoleMapper;
 import com.nhyz.xsg.mapper.SysUserSectionMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.entity.SysUserService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +29,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 用户管理实现: 用户 CRUD、角色分配与密码管理。
- * 用户-角色为一对多(sys_user_role), 查询时统一回填 roleIds;
- * 内置 admin 账号禁止删除/停用, 任何操作不允许删除当前登录账号。
+ * 用户管理实现: 用户 CRUD、角色分配与密码管理。 用户-角色为一对多(sys_user_role), 查询时统一回填 roleIds; 内置 admin 账号禁止删除/停用,
+ * 任何操作不允许删除当前登录账号。
  */
 @Service
 @RequiredArgsConstructor
-public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> implements SysUserService {
+public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser>
+        implements SysUserService {
 
     private static final String DEFAULT_PASSWORD = "123456";
     private static final String ADMIN_USERNAME = "admin";
@@ -45,12 +47,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     @Override
     public Page<SysUser> pageQuery(long current, long size, String username, Integer status) {
-        Page<SysUser> page = new Page<>(current, size);
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
-                .like(StringUtils.hasText(username), SysUser::getUsername, username)
-                .eq(status != null, SysUser::getStatus, status)
-                .orderByAsc(SysUser::getId);
-        Page<SysUser> result = page(page, wrapper);
+        Page<SysUser> result =
+                baseMapper.selectPageByCondition(new Page<>(current, size), username, status);
         fillRoleIds(result.getRecords());
         return result;
     }
@@ -68,14 +66,15 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     @Transactional
     public void createUser(UserSaveDTO dto) {
-        Long count = count(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, dto.getUsername()));
+        Long count = baseMapper.countByUsername(dto.getUsername());
         if (count != null && count > 0) {
             throw new BizException("用户名已存在");
         }
         SysUser user = new SysUser();
         user.setUsername(dto.getUsername());
         // 未传密码时落回默认密码, 统一走 BCrypt 加密
-        String rawPassword = StringUtils.hasText(dto.getPassword()) ? dto.getPassword() : DEFAULT_PASSWORD;
+        String rawPassword =
+                StringUtils.hasText(dto.getPassword()) ? dto.getPassword() : DEFAULT_PASSWORD;
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setNickname(dto.getNickname());
         user.setAvatar(dto.getAvatar());
@@ -89,6 +88,30 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     @Override
     @Transactional
+    public void register(RegisterDTO dto) {
+        Long count = baseMapper.countByUsername(dto.getUsername());
+        if (count != null && count > 0) {
+            throw new BizException("用户名已存在");
+        }
+        SysUser user = new SysUser();
+        user.setUsername(dto.getUsername());
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        user.setNickname(
+                StringUtils.hasText(dto.getNickname()) ? dto.getNickname() : dto.getUsername());
+        user.setStatus(1);
+        save(user);
+        // 默认只读观察员角色
+        com.nhyz.xsg.entity.po.SysRole viewer = roleMapper.selectByCode("VIEWER");
+        if (viewer != null) {
+            SysUserRole userRole = new SysUserRole();
+            userRole.setUserId(user.getId());
+            userRole.setRoleId(viewer.getId());
+            userRoleMapper.insert(userRole);
+        }
+    }
+
+    @Override
+    @Transactional
     public void updateUser(UserSaveDTO dto) {
         if (dto.getId() == null) {
             throw new BizException("用户ID不能为空");
@@ -98,9 +121,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             throw new BizException("用户不存在");
         }
         // 用户名不允许与他人重复
-        Long dup = count(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getUsername, dto.getUsername())
-                .ne(SysUser::getId, dto.getId()));
+        Long dup = baseMapper.countByUsernameExcludeId(dto.getUsername(), dto.getId());
         if (dup != null && dup > 0) {
             throw new BizException("用户名已存在");
         }
@@ -115,12 +136,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         updateById(exist);
 
         // 角色关联全量替换: 先删旧关联再按提交的 roleIds 重新插入
-        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>()
-                .eq(SysUserRole::getUserId, dto.getId()));
+        userRoleMapper.deleteByUserId(dto.getId());
         saveUserRoles(dto.getId(), dto.getRoleIds());
         // 授权板块全量替换: 先删后插, 空列表=不限制
-        userSectionMapper.delete(new LambdaQueryWrapper<SysUserSection>()
-                .eq(SysUserSection::getUserId, dto.getId()));
+        userSectionMapper.deleteByUserId(dto.getId());
         saveUserSections(dto.getId(), dto.getSectionCodes());
     }
 
@@ -141,10 +160,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
         removeById(id);
         // 用户删除后同步清理其角色关联与授权板块
-        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>()
-                .eq(SysUserRole::getUserId, id));
-        userSectionMapper.delete(new LambdaQueryWrapper<SysUserSection>()
-                .eq(SysUserSection::getUserId, id));
+        userRoleMapper.deleteByUserId(id);
+        userSectionMapper.deleteByUserId(id);
     }
 
     @Override
@@ -219,23 +236,39 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             return;
         }
         List<Long> userIds = users.stream().map(SysUser::getId).toList();
-        List<SysUserRole> relations = userRoleMapper.selectList(
-                new LambdaQueryWrapper<SysUserRole>().in(SysUserRole::getUserId, userIds));
-        Map<Long, List<Long>> roleIdMap = relations.stream().collect(Collectors.groupingBy(
-                SysUserRole::getUserId,
-                Collectors.mapping(SysUserRole::getRoleId, Collectors.toList())));
+        List<SysUserRole> relations = userRoleMapper.selectByUserIds(userIds);
+        Map<Long, List<Long>> roleIdMap =
+                relations.stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        SysUserRole::getUserId,
+                                        Collectors.mapping(
+                                                SysUserRole::getRoleId, Collectors.toList())));
         List<Long> roleIds = relations.stream().map(SysUserRole::getRoleId).distinct().toList();
-        Map<Long, com.nhyz.xsg.entity.po.SysRole> roleMap = roleIds.isEmpty() ? Map.of()
-                : roleMapper.selectBatchIds(roleIds).stream().collect(Collectors.toMap(
-                        com.nhyz.xsg.entity.po.SysRole::getId, java.util.function.Function.identity()));
-        List<SysUserSection> sections = userSectionMapper.selectList(
-                new LambdaQueryWrapper<SysUserSection>().in(SysUserSection::getUserId, userIds));
-        Map<Long, List<String>> sectionMap = sections.stream().collect(Collectors.groupingBy(
-                SysUserSection::getUserId,
-                Collectors.mapping(SysUserSection::getSectionCode, Collectors.toList())));
+        Map<Long, com.nhyz.xsg.entity.po.SysRole> roleMap =
+                roleIds.isEmpty()
+                        ? Map.of()
+                        : roleMapper.selectBatchIds(roleIds).stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                com.nhyz.xsg.entity.po.SysRole::getId,
+                                                java.util.function.Function.identity()));
+        List<SysUserSection> sections = userSectionMapper.selectByUserIds(userIds);
+        Map<Long, List<String>> sectionMap =
+                sections.stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        SysUserSection::getUserId,
+                                        Collectors.mapping(
+                                                SysUserSection::getSectionCode,
+                                                Collectors.toList())));
         for (SysUser user : users) {
             user.setRoleIds(roleIdMap.getOrDefault(user.getId(), Collections.emptyList()));
-            user.setRoles(user.getRoleIds().stream().map(roleMap::get).filter(java.util.Objects::nonNull).toList());
+            user.setRoles(
+                    user.getRoleIds().stream()
+                            .map(roleMap::get)
+                            .filter(java.util.Objects::nonNull)
+                            .toList());
             user.setSectionCodes(sectionMap.getOrDefault(user.getId(), Collections.emptyList()));
         }
     }

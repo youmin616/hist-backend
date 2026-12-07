@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.OpsTicketMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.OpsTicket">
+        SELECT *
+        FROM ops_ticket
+        <where>
+            <if test="keyword != null and keyword.trim() != ''">
+                AND (ticket_no LIKE CONCAT('%', #{keyword}, '%')
+                    OR title LIKE CONCAT('%', #{keyword}, '%')
+                    OR contact_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="ticketType != null and ticketType.trim() != ''">
+                AND ticket_type = #{ticketType}
+            </if>
+            <if test="ticketLevel != null">
+                AND ticket_level = #{ticketLevel}
+            </if>
+            <if test="status != null and status.trim() != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+    </select>
+</mapper>

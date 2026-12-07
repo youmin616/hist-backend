@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 预算归档文件列表项视图
- */
+/** 预算归档文件列表项视图 */
 @Data
 public class BudgetFileVO {
 

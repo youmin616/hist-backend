@@ -4,14 +4,13 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * 预算科目
- */
+/** 预算科目 */
 @Data
 @TableName("pm_budget_item")
 public class PmBudgetItem {
@@ -69,6 +68,5 @@ public class PmBudgetItem {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

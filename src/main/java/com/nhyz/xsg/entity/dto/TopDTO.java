@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
-/**
- * 内容置顶设置请求参数
- */
+/** 内容置顶设置请求参数 */
 @Data
 public class TopDTO {
 

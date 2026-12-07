@@ -2,13 +2,16 @@ package com.nhyz.xsg.controller;
 
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.SettingUpdateDTO;
 import com.nhyz.xsg.entity.po.PortalSetting;
-import com.nhyz.xsg.service.business.PortalSettingService;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.business.PortalSettingService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,9 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 门户设置(后台, 仅 ADMIN)
- */
+/** 门户设置(后台, 仅 ADMIN) */
 @RestController
 @RequestMapping("/portal/setting")
 @RequiredArgsConstructor
@@ -27,9 +28,7 @@ public class PortalSettingController {
 
     private final PortalSettingService settingService;
 
-    /**
-     * 查询当前门户设置（GET /portal/setting/list，需登录且仅 ADMIN）
-     */
+    /** 查询当前门户设置（GET /portal/setting/list，需登录且仅 ADMIN） */
     @GetMapping("/list")
     public R<List<PortalSetting>> list() {
         requireAdmin();

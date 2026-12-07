@@ -4,13 +4,12 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 角色
- */
+/** 角色 */
 @Data
 @TableName("sys_role")
 public class SysRole {
@@ -38,6 +37,5 @@ public class SysRole {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

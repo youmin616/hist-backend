@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 征集活动
- */
+/** 征集活动 */
 @Data
 @TableName("col_campaign")
 public class ColCampaign {
 
     /** 状态: DRAFT草稿 / PUBLISHED征集中 / OFFLINE已下线 */
     public static final String STATUS_DRAFT = "DRAFT";
+
     public static final String STATUS_PUBLISHED = "PUBLISHED";
     public static final String STATUS_OFFLINE = "OFFLINE";
 
@@ -52,6 +52,5 @@ public class ColCampaign {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

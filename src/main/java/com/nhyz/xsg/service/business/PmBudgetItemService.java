@@ -8,9 +8,7 @@ import com.nhyz.xsg.entity.vo.BudgetTreeNodeVO;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * 项目预算科目服务接口: 三级科目树维护、费用登记与预算统计
- */
+/** 项目预算科目服务接口: 三级科目树维护、费用登记与预算统计 */
 public interface PmBudgetItemService extends IService<PmBudgetItem> {
 
     /**
@@ -48,7 +46,7 @@ public interface PmBudgetItemService extends IService<PmBudgetItem> {
     /**
      * 登记费用使用(允许超支)
      *
-     * @param id     科目ID
+     * @param id 科目ID
      * @param amount 本次使用金额(须大于0)
      * @throws BizException 金额非正或科目不存在时抛出
      */

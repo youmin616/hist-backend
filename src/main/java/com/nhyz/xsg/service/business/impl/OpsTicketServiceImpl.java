@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nhyz.xsg.entity.dto.OpsTicketActionDTO;
@@ -12,7 +11,9 @@ import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.OpsTicketService;
 import com.nhyz.xsg.service.entity.OpsTicketEventService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,27 +32,27 @@ import java.util.stream.Collectors;
 /** 运维工单服务实现，所有流程时间和SLA标志均以服务端时间为准。 */
 @Service
 @RequiredArgsConstructor
-public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket> implements OpsTicketService {
+public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket>
+        implements OpsTicketService {
 
     private static final Set<String> TICKET_TYPES = Set.of("FAULT", "CONSULT", "SUGGESTION");
-    private static final DateTimeFormatter NO_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final DateTimeFormatter NO_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private final OpsTicketEventService eventService;
     private final SysUserMapper userMapper;
 
     @Override
-    public Page<OpsTicket> pageQuery(long current, long size, String keyword, String ticketType,
-                                     Integer ticketLevel, String status) {
-        Page<OpsTicket> page = page(new Page<>(current, size), new LambdaQueryWrapper<OpsTicket>()
-                .and(StringUtils.hasText(keyword), wrapper -> wrapper
-                        .like(OpsTicket::getTicketNo, keyword.trim())
-                        .or().like(OpsTicket::getTitle, keyword.trim())
-                        .or().like(OpsTicket::getContactName, keyword.trim()))
-                .eq(StringUtils.hasText(ticketType), OpsTicket::getTicketType, ticketType)
-                .eq(ticketLevel != null, OpsTicket::getTicketLevel, ticketLevel)
-                .eq(StringUtils.hasText(status), OpsTicket::getStatus, status)
-                .orderByDesc(OpsTicket::getCreateTime)
-                .orderByDesc(OpsTicket::getId));
+    public Page<OpsTicket> pageQuery(
+            long current,
+            long size,
+            String keyword,
+            String ticketType,
+            Integer ticketLevel,
+            String status) {
+        Page<OpsTicket> page =
+                baseMapper.selectPageByCondition(
+                        new Page<>(current, size), keyword, ticketType, ticketLevel, status);
         page.getRecords().forEach(this::applySlaFlags);
         fillCreatorNames(page.getRecords());
         return page;
@@ -137,7 +138,8 @@ public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket
         ticket.setStatus(OpsTicket.STATUS_PROCESSING);
         ticket.setUpdateTime(now);
         updateById(ticket);
-        eventService.record(id, "SOLUTION", firstSolution ? "解决方案" : "方案补充", description, fileId(action));
+        eventService.record(
+                id, "SOLUTION", firstSolution ? "解决方案" : "方案补充", description, fileId(action));
     }
 
     @Override
@@ -167,7 +169,8 @@ public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket
         ticket.setStatus(OpsTicket.STATUS_DONE);
         ticket.setUpdateTime(now);
         updateById(ticket);
-        eventService.record(id, "CONFIRM", "确认完成", defaultDescription(action, "管理员确认工单已完成"), fileId(action));
+        eventService.record(
+                id, "CONFIRM", "确认完成", defaultDescription(action, "管理员确认工单已完成"), fileId(action));
     }
 
     @Override
@@ -178,7 +181,8 @@ public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket
         ticket.setStatus(OpsTicket.STATUS_ARCHIVED);
         ticket.setUpdateTime(LocalDateTime.now());
         updateById(ticket);
-        eventService.record(id, "ARCHIVE", "工单归档", defaultDescription(action, "工单已归档"), fileId(action));
+        eventService.record(
+                id, "ARCHIVE", "工单归档", defaultDescription(action, "工单已归档"), fileId(action));
     }
 
     private OpsTicket getRequired(Long id) {
@@ -193,17 +197,22 @@ public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket
         if (!StringUtils.hasText(ticket.getTitle()) || ticket.getTitle().trim().length() > 100) {
             throw new BizException("工单标题必填且不能超过100个字符");
         }
-        String type = ticket.getTicketType() == null ? "" : ticket.getTicketType().trim().toUpperCase();
+        String type =
+                ticket.getTicketType() == null ? "" : ticket.getTicketType().trim().toUpperCase();
         if (!TICKET_TYPES.contains(type)) {
             throw new BizException("工单类型仅支持故障、咨询或建议");
         }
-        if (ticket.getTicketLevel() == null || ticket.getTicketLevel() < 1 || ticket.getTicketLevel() > 4) {
+        if (ticket.getTicketLevel() == null
+                || ticket.getTicketLevel() < 1
+                || ticket.getTicketLevel() > 4) {
             throw new BizException("工单等级必须为1至4级");
         }
-        if (!StringUtils.hasText(ticket.getDescription()) || ticket.getDescription().trim().length() > 2000) {
+        if (!StringUtils.hasText(ticket.getDescription())
+                || ticket.getDescription().trim().length() > 2000) {
             throw new BizException("工单描述必填且不能超过2000个字符");
         }
-        if (!StringUtils.hasText(ticket.getContactName()) || ticket.getContactName().trim().length() > 50) {
+        if (!StringUtils.hasText(ticket.getContactName())
+                || ticket.getContactName().trim().length() > 50) {
             throw new BizException("联系人必填且不能超过50个字符");
         }
         if (ticket.getContactPhone() != null && ticket.getContactPhone().trim().length() > 50) {
@@ -252,32 +261,48 @@ public class OpsTicketServiceImpl extends ServiceImpl<OpsTicketMapper, OpsTicket
 
     private void applySlaFlags(OpsTicket ticket) {
         LocalDateTime now = LocalDateTime.now();
-        ticket.setResponseOverdue(isOverdue(ticket.getResponseDeadline(), ticket.getResponseTime(), now));
-        ticket.setRepairOverdue(isOverdue(ticket.getRepairDeadline(), ticket.getResolveTime(), now));
-        ticket.setSolutionOverdue(isOverdue(ticket.getSolutionDeadline(), ticket.getSolutionTime(), now));
-        ticket.setSlaOverdue(Boolean.TRUE.equals(ticket.getResponseOverdue())
-                || Boolean.TRUE.equals(ticket.getRepairOverdue())
-                || Boolean.TRUE.equals(ticket.getSolutionOverdue()));
+        ticket.setResponseOverdue(
+                isOverdue(ticket.getResponseDeadline(), ticket.getResponseTime(), now));
+        ticket.setRepairOverdue(
+                isOverdue(ticket.getRepairDeadline(), ticket.getResolveTime(), now));
+        ticket.setSolutionOverdue(
+                isOverdue(ticket.getSolutionDeadline(), ticket.getSolutionTime(), now));
+        ticket.setSlaOverdue(
+                Boolean.TRUE.equals(ticket.getResponseOverdue())
+                        || Boolean.TRUE.equals(ticket.getRepairOverdue())
+                        || Boolean.TRUE.equals(ticket.getSolutionOverdue()));
     }
 
     /** 已完成事项按实际完成时间判定；未完成事项按当前时间判定，历史超时不会因后续补录而消失。 */
     private boolean isOverdue(LocalDateTime deadline, LocalDateTime actualTime, LocalDateTime now) {
-        return deadline != null && (actualTime == null ? now.isAfter(deadline) : actualTime.isAfter(deadline));
+        return deadline != null
+                && (actualTime == null ? now.isAfter(deadline) : actualTime.isAfter(deadline));
     }
 
     private void fillCreatorNames(List<OpsTicket> tickets) {
-        List<Long> userIds = tickets.stream().map(OpsTicket::getCreatorId)
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> users = userIds.isEmpty() ? Map.of() : userMapper.selectBatchIds(userIds)
-                .stream().collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        tickets.forEach(ticket -> {
-            SysUser user = ticket.getCreatorId() == null ? null : users.get(ticket.getCreatorId());
-            ticket.setCreatorName(user == null ? "系统" : user.getNickname());
-        });
+        List<Long> userIds =
+                tickets.stream()
+                        .map(OpsTicket::getCreatorId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> users =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : userMapper.selectBatchIds(userIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        tickets.forEach(
+                ticket -> {
+                    SysUser user =
+                            ticket.getCreatorId() == null ? null : users.get(ticket.getCreatorId());
+                    ticket.setCreatorName(user == null ? "系统" : user.getNickname());
+                });
     }
 
     private String generateTicketNo(LocalDateTime now) {
-        return "OPS-" + NO_TIME_FORMAT.format(now) + "-"
+        return "OPS-"
+                + NO_TIME_FORMAT.format(now)
+                + "-"
                 + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
     }
 

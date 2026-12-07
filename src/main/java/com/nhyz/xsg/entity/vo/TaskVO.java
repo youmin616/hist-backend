@@ -5,9 +5,7 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 任务列表项视图(含负责人姓名)
- */
+/** 任务列表项视图(含负责人姓名) */
 @Data
 public class TaskVO {
 

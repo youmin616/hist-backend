@@ -5,7 +5,9 @@ import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.PmProjectMember;
 import com.nhyz.xsg.entity.vo.PmProjectMemberVO;
 import com.nhyz.xsg.service.entity.PmProjectMemberService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,9 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 项目团队成员接口(岗位架构)
- */
+/** 项目团队成员接口(岗位架构) */
 @RestController
 @RequestMapping("/pm/member")
 @RequiredArgsConstructor
@@ -59,9 +59,7 @@ public class PmMemberController {
         return R.ok();
     }
 
-    /**
-     * 移除项目成员（DELETE /pm/member/{id}，需登录）
-     */
+    /** 移除项目成员（DELETE /pm/member/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "移除项目成员", module = "项目管理")
     public R<Void> delete(@PathVariable Long id) {

@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 投稿
- */
+/** 投稿 */
 @Data
 @TableName("col_submission")
 public class ColSubmission {
 
     /** 状态: PENDING待审核 / APPROVED已通过 / REJECTED已驳回 */
     public static final String STATUS_PENDING = "PENDING";
+
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
 
@@ -70,6 +70,5 @@ public class ColSubmission {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

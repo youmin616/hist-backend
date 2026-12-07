@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 投稿列表项视图
- */
+/** 投稿列表项视图 */
 @Data
 public class SubmissionVO {
 

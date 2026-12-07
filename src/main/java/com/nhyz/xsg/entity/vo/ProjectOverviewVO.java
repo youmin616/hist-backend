@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.vo;
 
 import com.nhyz.xsg.entity.po.PmProject;
+
 import lombok.Data;
 
-/**
- * 项目总览返回视图(项目+预算统计+任务统计)
- */
+/** 项目总览返回视图(项目+预算统计+任务统计) */
 @Data
 public class ProjectOverviewVO {
 
@@ -18,9 +17,7 @@ public class ProjectOverviewVO {
     /** 任务统计 */
     private TaskStats task;
 
-    /**
-     * 任务统计
-     */
+    /** 任务统计 */
     @Data
     public static class TaskStats {
         /** 任务总数 */

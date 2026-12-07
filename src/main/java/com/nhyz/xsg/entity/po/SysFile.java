@@ -3,13 +3,12 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 文件
- */
+/** 文件 */
 @Data
 @TableName("sys_file")
 public class SysFile {

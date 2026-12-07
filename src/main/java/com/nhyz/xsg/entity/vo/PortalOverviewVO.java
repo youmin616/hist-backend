@@ -5,9 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 门户总览数据返回视图
- */
+/** 门户总览数据返回视图 */
 @Data
 public class PortalOverviewVO {
 
@@ -29,9 +27,7 @@ public class PortalOverviewVO {
     /** 置顶已发布内容 5 条 */
     private List<TopItem> tops;
 
-    /**
-     * 最新发布内容项
-     */
+    /** 最新发布内容项 */
     @Data
     public static class LatestItem {
         /** 内容ID（id） */
@@ -46,9 +42,7 @@ public class PortalOverviewVO {
         private LocalDateTime publishTime;
     }
 
-    /**
-     * 置顶内容项
-     */
+    /** 置顶内容项 */
     @Data
     public static class TopItem {
         /** 内容ID（id） */

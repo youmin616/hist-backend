@@ -1,13 +1,12 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
 import java.util.List;
 
-/**
- * 公开投稿请求参数
- */
+/** 公开投稿请求参数 */
 @Data
 public class SubmissionSaveDTO {
 

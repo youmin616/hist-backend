@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SysOperationLogMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.SysOperationLog">
+        SELECT *
+        FROM sys_operation_log
+        <where>
+            <if test="username != null and username.trim() != ''">
+                AND username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="module != null and module.trim() != ''">
+                AND module = #{module}
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectLatestHashed" resultType="com.nhyz.xsg.entity.po.SysOperationLog">
+        SELECT *
+        FROM sys_operation_log
+        WHERE log_hash IS NOT NULL AND log_hash != ''
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectAllOrderById" resultType="com.nhyz.xsg.entity.po.SysOperationLog">
+        SELECT *
+        FROM sys_operation_log
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectUpdateStatsByUser" resultType="map">
+        SELECT COALESCE(username, '系统') AS userName,
+               COALESCE(COUNT(*), 0) AS count
+        FROM sys_operation_log
+        WHERE (request_url LIKE '%/sec/content%'
+               OR request_url LIKE '%/lib/material%')
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt; #{endTime}
+        GROUP BY COALESCE(username, '系统')
+        ORDER BY count DESC
+    </select>
+
+    <select id="selectUpdateStatsByMonth" resultType="map">
+        SELECT DATE_FORMAT(create_time, '%Y-%m') AS month,
+               COALESCE(COUNT(*), 0) AS count
+        FROM sys_operation_log
+        WHERE (request_url LIKE '%/sec/content%'
+               OR request_url LIKE '%/lib/material%')
+          AND create_time &gt;= #{startTime}
+          AND create_time &lt; #{endTime}
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        ORDER BY month ASC
+    </select>
+</mapper>

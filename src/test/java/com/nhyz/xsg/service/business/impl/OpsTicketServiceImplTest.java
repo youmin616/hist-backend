@@ -1,13 +1,14 @@
 package com.nhyz.xsg.service.business.impl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.nhyz.xsg.entity.po.OpsTicket;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /** SLA 截止时间与超时判定测试。 */
 class OpsTicketServiceImplTest {
@@ -52,10 +53,22 @@ class OpsTicketServiceImplTest {
     @Test
     void completedLateResponseRemainsOverdue() {
         LocalDateTime deadline = LocalDateTime.of(2026, 12, 2, 11, 0);
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isOverdue", deadline,
-                deadline.plusMinutes(1), deadline.plusDays(1))));
-        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isOverdue", deadline,
-                deadline.minusMinutes(1), deadline.plusDays(1))));
+        assertTrue(
+                Boolean.TRUE.equals(
+                        ReflectionTestUtils.invokeMethod(
+                                service,
+                                "isOverdue",
+                                deadline,
+                                deadline.plusMinutes(1),
+                                deadline.plusDays(1))));
+        assertFalse(
+                Boolean.TRUE.equals(
+                        ReflectionTestUtils.invokeMethod(
+                                service,
+                                "isOverdue",
+                                deadline,
+                                deadline.minusMinutes(1),
+                                deadline.plusDays(1))));
     }
 
     private OpsTicket ticket(int level) {

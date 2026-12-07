@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * AI素材列表项视图(不含正文)
- */
+/** AI素材列表项视图(不含正文) */
 @Data
 public class AiMaterialVO {
 

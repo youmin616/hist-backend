@@ -2,9 +2,7 @@ package com.nhyz.xsg.service.business;
 
 import java.util.List;
 
-/**
- * 线索提取服务接口: 从文本中提取人物、事件、时间等结构化线索
- */
+/** 线索提取服务接口: 从文本中提取人物、事件、时间等结构化线索 */
 public interface NerExtractService {
 
     /**

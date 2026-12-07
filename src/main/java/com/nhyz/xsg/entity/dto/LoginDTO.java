@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * 登录请求参数
- */
+/** 登录请求参数 */
 @Data
 public class LoginDTO {
 

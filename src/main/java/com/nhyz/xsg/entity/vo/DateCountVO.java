@@ -3,9 +3,7 @@ package com.nhyz.xsg.entity.vo;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-/**
- * 按日访问计数视图
- */
+/** 按日访问计数视图 */
 @Data
 @AllArgsConstructor
 public class DateCountVO {

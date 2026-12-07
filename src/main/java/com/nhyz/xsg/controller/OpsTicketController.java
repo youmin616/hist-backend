@@ -11,7 +11,9 @@ import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.OpsTicketService;
 import com.nhyz.xsg.service.entity.OpsTicketEventService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,14 +34,16 @@ public class OpsTicketController {
     private final OpsTicketEventService eventService;
 
     @GetMapping("/page")
-    public R<PageResult<OpsTicket>> page(@RequestParam(defaultValue = "1") long current,
-                                         @RequestParam(defaultValue = "10") long size,
-                                         @RequestParam(required = false) String keyword,
-                                         @RequestParam(required = false) String ticketType,
-                                         @RequestParam(required = false) Integer ticketLevel,
-                                         @RequestParam(required = false) String status) {
+    public R<PageResult<OpsTicket>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String ticketType,
+            @RequestParam(required = false) Integer ticketLevel,
+            @RequestParam(required = false) String status) {
         requireAdmin();
-        Page<OpsTicket> page = ticketService.pageQuery(current, size, keyword, ticketType, ticketLevel, status);
+        Page<OpsTicket> page =
+                ticketService.pageQuery(current, size, keyword, ticketType, ticketLevel, status);
         return R.ok(PageResult.of(page));
     }
 
@@ -97,7 +101,8 @@ public class OpsTicketController {
 
     @PostMapping("/{id}/confirm")
     @OpLog(value = "确认运维工单完成", module = "运维工单")
-    public R<Void> confirm(@PathVariable Long id, @RequestBody(required = false) OpsTicketActionDTO action) {
+    public R<Void> confirm(
+            @PathVariable Long id, @RequestBody(required = false) OpsTicketActionDTO action) {
         requireAdmin();
         ticketService.confirm(id, action);
         return R.ok();
@@ -105,7 +110,8 @@ public class OpsTicketController {
 
     @PostMapping("/{id}/archive")
     @OpLog(value = "归档运维工单", module = "运维工单")
-    public R<Void> archive(@PathVariable Long id, @RequestBody(required = false) OpsTicketActionDTO action) {
+    public R<Void> archive(
+            @PathVariable Long id, @RequestBody(required = false) OpsTicketActionDTO action) {
         requireAdmin();
         ticketService.archive(id, action);
         return R.ok();

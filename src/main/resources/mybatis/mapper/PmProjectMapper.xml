@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmProjectMapper">
+
+    <select id="selectFirstVisible" resultType="com.nhyz.xsg.entity.po.PmProject">
+        SELECT *
+        FROM pm_project
+        WHERE deleted = 0
+          AND id IN
+        <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+            #{projectId}
+        </foreach>
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectVisiblePage" resultType="com.nhyz.xsg.entity.po.PmProject">
+        SELECT *
+        FROM pm_project
+        WHERE deleted = 0
+          AND id IN
+        <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+            #{projectId}
+        </foreach>
+        <if test="name != null and name.trim() != ''">
+            AND name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        <if test="status != null and status.trim() != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectFirstByIdAsc" resultType="com.nhyz.xsg.entity.po.PmProject">
+        SELECT *
+        FROM pm_project
+        WHERE deleted = 0
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+</mapper>

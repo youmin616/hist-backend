@@ -1,18 +1,19 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.OutlineSaveDTO;
 import com.nhyz.xsg.entity.dto.OutlineUpdateDTO;
 import com.nhyz.xsg.entity.po.PmOutlineDoc;
-import com.nhyz.xsg.mapper.PmOutlineDocMapper;
-import com.nhyz.xsg.service.business.PmOutlineDocService;
-import com.nhyz.xsg.entity.vo.OutlineListVO;
 import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.entity.vo.OutlineListVO;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.mapper.PmOutlineDocMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.business.PmOutlineDocService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -23,8 +24,8 @@ import java.util.stream.Collectors;
 
 /**
  * 项目大纲文档服务实现
- * <p>同一 (projectId, docType) 下按 versionNo 递增保存多版本,
- * 生命周期 DRAFT→REVIEWING→FINAL 单向流转, 仅草稿可编辑/删除</p>
+ *
+ * <p>同一 (projectId, docType) 下按 versionNo 递增保存多版本, 生命周期 DRAFT→REVIEWING→FINAL 单向流转, 仅草稿可编辑/删除
  */
 @Service
 @RequiredArgsConstructor
@@ -43,33 +44,45 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
     @Override
     public List<OutlineListVO> listVersions(Long projectId, String docType) {
         accessService.requireMember(projectId);
-        List<PmOutlineDoc> docs = list(new LambdaQueryWrapper<PmOutlineDoc>()
-                .eq(PmOutlineDoc::getProjectId, projectId)
-                .eq(PmOutlineDoc::getDocType, docType)
-                .orderByDesc(PmOutlineDoc::getVersionNo));
+        List<PmOutlineDoc> docs = baseMapper.selectVersions(projectId, docType);
         if (docs.isEmpty()) {
             return List.of();
         }
-        List<Long> creatorIds = docs.stream().map(PmOutlineDoc::getCreatorId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> userMap = creatorIds.isEmpty() ? Map.of()
-                : sysUserMapper.selectBatchIds(creatorIds).stream()
-                        .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        return docs.stream().map(doc -> {
-            OutlineListVO vo = new OutlineListVO();
-            vo.setId(doc.getId());
-            vo.setProjectId(doc.getProjectId());
-            vo.setDocType(doc.getDocType());
-            vo.setTitle(doc.getTitle());
-            vo.setVersionNo(doc.getVersionNo());
-            vo.setStatus(doc.getStatus());
-            vo.setRemark(doc.getRemark());
-            vo.setCreatorId(doc.getCreatorId());
-            SysUser creator = userMap.get(doc.getCreatorId());
-            vo.setCreatorName(creator != null ? creator.getNickname() : null);
-            vo.setCreateTime(doc.getCreateTime());
-            return vo;
-        }).toList();
+        List<Long> creatorIds =
+                docs.stream()
+                        .map(PmOutlineDoc::getCreatorId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> userMap =
+                creatorIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(creatorIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return docs.stream()
+                .map(
+                        doc -> {
+                            OutlineListVO vo = new OutlineListVO();
+                            vo.setId(doc.getId());
+                            vo.setProjectId(doc.getProjectId());
+                            vo.setDocType(doc.getDocType());
+                            vo.setTitle(doc.getTitle());
+                            vo.setVersionNo(doc.getVersionNo());
+                            vo.setStatus(doc.getStatus());
+                            vo.setRemark(doc.getRemark());
+                            vo.setCreatorId(doc.getCreatorId());
+                            SysUser creator = userMap.get(doc.getCreatorId());
+                            vo.setCreatorName(creator != null ? creator.getNickname() : null);
+                            vo.setCreateTime(doc.getCreateTime());
+                            return vo;
+                        })
+                .toList();
+    }
+
+    @Override
+    public List<PmOutlineDoc> listReviewing(Long projectId) {
+        accessService.requirePermission(projectId, "REVIEW");
+        return baseMapper.selectReviewingByProjectId(projectId);
     }
 
     @Override
@@ -94,11 +107,7 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
             throw new BizException("文档标题不能为空");
         }
         requireOutlinePermission(dto.getProjectId());
-        PmOutlineDoc latest = getOne(new LambdaQueryWrapper<PmOutlineDoc>()
-                .eq(PmOutlineDoc::getProjectId, dto.getProjectId())
-                .eq(PmOutlineDoc::getDocType, dto.getDocType())
-                .orderByDesc(PmOutlineDoc::getVersionNo)
-                .last("LIMIT 1"), false);
+        PmOutlineDoc latest = baseMapper.selectLatestVersion(dto.getProjectId(), dto.getDocType());
         // 版本号 = 当前最大版本号 + 1, 首次保存为 V1
         int nextVersion = latest == null ? 1 : latest.getVersionNo() + 1;
 
@@ -112,8 +121,12 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         doc.setStatus(PmOutlineDoc.STATUS_DRAFT);
         doc.setCreatorId(SecurityUtil.getUserId());
         save(doc);
-        eventService.record(doc, "VERSION_CREATE", "创建纲要 V" + nextVersion,
-                dto.getTitle() + (StringUtils.hasText(dto.getRemark()) ? "；" + dto.getRemark() : ""));
+        eventService.record(
+                doc,
+                "VERSION_CREATE",
+                "创建纲要 V" + nextVersion,
+                dto.getTitle()
+                        + (StringUtils.hasText(dto.getRemark()) ? "；" + dto.getRemark() : ""));
         return doc.getId();
     }
 
@@ -123,7 +136,8 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         if (doc == null) {
             throw new BizException("文档不存在");
         }
-        if (!List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY).contains(doc.getStatus())) {
+        if (!List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY)
+                .contains(doc.getStatus())) {
             throw new BizException("仅草稿或修改中状态可编辑");
         }
         requireOutlinePermission(doc.getProjectId());
@@ -134,7 +148,10 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
         doc.setContent(dto.getContent());
         doc.setRemark(dto.getRemark());
         updateById(doc);
-        eventService.record(doc, "CONTENT_UPDATE", "更新纲要 V" + doc.getVersionNo(),
+        eventService.record(
+                doc,
+                "CONTENT_UPDATE",
+                "更新纲要 V" + doc.getVersionNo(),
                 StringUtils.hasText(dto.getRemark()) ? dto.getRemark() : "更新标题、结构化内容或版本说明");
     }
 
@@ -151,24 +168,30 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
             accessService.requirePermission(doc.getProjectId(), "REVIEW");
         }
         // 白名单式流转: 提交审核 DRAFT/MODIFY→REVIEWING; 定稿 REVIEWING→FINAL; 退回修改 REVIEWING→MODIFY
-        boolean allowed = (List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY).contains(current)
-                    && PmOutlineDoc.STATUS_REVIEWING.equals(status))
-                || (PmOutlineDoc.STATUS_REVIEWING.equals(current)
-                    && List.of(PmOutlineDoc.STATUS_FINAL, PmOutlineDoc.STATUS_MODIFY).contains(status));
+        boolean allowed =
+                (List.of(PmOutlineDoc.STATUS_DRAFT, PmOutlineDoc.STATUS_MODIFY).contains(current)
+                                && PmOutlineDoc.STATUS_REVIEWING.equals(status))
+                        || (PmOutlineDoc.STATUS_REVIEWING.equals(current)
+                                && List.of(PmOutlineDoc.STATUS_FINAL, PmOutlineDoc.STATUS_MODIFY)
+                                        .contains(status));
         if (!allowed) {
-            throw new BizException("状态流转不合法: " + current + " → " + status
-                    + " (支持 DRAFT/MODIFY→REVIEWING, REVIEWING→FINAL/MODIFY)");
+            throw new BizException(
+                    "状态流转不合法: "
+                            + current
+                            + " → "
+                            + status
+                            + " (支持 DRAFT/MODIFY→REVIEWING, REVIEWING→FINAL/MODIFY)");
         }
         doc.setStatus(status);
         updateById(doc);
-        String title = switch (status) {
-            case PmOutlineDoc.STATUS_REVIEWING -> "提交方案审核";
-            case PmOutlineDoc.STATUS_FINAL -> "审核通过并定稿锁定";
-            case PmOutlineDoc.STATUS_MODIFY -> "审核退回修改";
-            default -> "状态更新为 " + status;
-        };
-        eventService.record(doc, "STATUS_" + status, title,
-                "状态由 " + current + " 变更为 " + status);
+        String title =
+                switch (status) {
+                    case PmOutlineDoc.STATUS_REVIEWING -> "提交方案审核";
+                    case PmOutlineDoc.STATUS_FINAL -> "审核通过并定稿锁定";
+                    case PmOutlineDoc.STATUS_MODIFY -> "审核退回修改";
+                    default -> "状态更新为 " + status;
+                };
+        eventService.record(doc, "STATUS_" + status, title, "状态由 " + current + " 变更为 " + status);
     }
 
     @Override

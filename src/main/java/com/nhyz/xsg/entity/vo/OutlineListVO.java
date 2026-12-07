@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 纲要版本列表项视图(不含正文)
- */
+/** 纲要版本列表项视图(不含正文) */
 @Data
 public class OutlineListVO {
 

@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nhyz.xsg.entity.po.BackupRecord;
@@ -8,8 +7,10 @@ import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.BackupRecordMapper;
 import com.nhyz.xsg.service.business.BackupService;
 import com.nhyz.xsg.service.business.CloudStorageService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,12 +25,12 @@ import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.HashSet;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -95,12 +96,21 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
 
             record.setStatus(BackupRecord.STATUS_SUCCESS);
             record.setFileSize(Files.size(target));
-            String cloudKey = "backups/" + now.format(DateTimeFormatter.ofPattern("yyyy/MM")) + "/" + fileName;
-            CloudStorageService.CloudUploadResult cloudResult = cloudStorageService.put(target, cloudKey);
+            String cloudKey =
+                    "backups/"
+                            + now.format(DateTimeFormatter.ofPattern("yyyy/MM"))
+                            + "/"
+                            + fileName;
+            CloudStorageService.CloudUploadResult cloudResult =
+                    cloudStorageService.put(target, cloudKey);
             record.setCloudStatus(cloudResult.status());
             record.setCloudKey(cloudResult.key());
-            record.setMessage(limit("本地备份成功（SQL + uploads 文件 " + stats.fileCount + " 个）；"
-                    + cloudResult.message()));
+            record.setMessage(
+                    limit(
+                            "本地备份成功（SQL + uploads 文件 "
+                                    + stats.fileCount
+                                    + " 个）；"
+                                    + cloudResult.message()));
             if (BackupRecord.CLOUD_FAIL.equals(cloudResult.status())) {
                 log.warn("本地备份成功但云镜像失败: file={}, reason={}", fileName, cloudResult.message());
             }
@@ -115,24 +125,30 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             deletePathQuietly(processLog);
         }
         save(record);
-        log.info("备份完成: {} local={} cloud={} file={}", type, record.getStatus(),
-                record.getCloudStatus(), record.getFileName());
+        log.info(
+                "备份完成: {} local={} cloud={} file={}",
+                type,
+                record.getStatus(),
+                record.getCloudStatus(),
+                record.getFileName());
         return record;
     }
 
     /** mysqldump 使用一致性快照，错误输出重定向到临时日志以避免进程管道阻塞。 */
     private void runMysqldump(Path sqlFile, Path processLog, String dbName) throws Exception {
-        List<String> command = List.of(
-                mysqldump,
-                "-u" + username,
-                "-p" + password,
-                "--single-transaction",
-                "--result-file=" + sqlFile.toAbsolutePath(),
-                dbName);
-        Process process = new ProcessBuilder(command)
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()))
-                .start();
+        List<String> command =
+                List.of(
+                        mysqldump,
+                        "-u" + username,
+                        "-p" + password,
+                        "--single-transaction",
+                        "--result-file=" + sqlFile.toAbsolutePath(),
+                        dbName);
+        Process process =
+                new ProcessBuilder(command)
+                        .redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()))
+                        .start();
         boolean finished = process.waitFor(120, TimeUnit.SECONDS);
         if (!finished) {
             process.destroyForcibly();
@@ -144,15 +160,17 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         }
         String processMessage = new String(Files.readAllBytes(processLog), StandardCharsets.UTF_8);
         if (process.exitValue() != 0) {
-            throw new BizException("mysqldump 退出码=" + process.exitValue() + ", " + summarize(processMessage));
+            throw new BizException(
+                    "mysqldump 退出码=" + process.exitValue() + ", " + summarize(processMessage));
         }
         if (!Files.isRegularFile(sqlFile) || Files.size(sqlFile) == 0) {
             throw new BizException("mysqldump 未生成有效 SQL 文件, " + summarize(processMessage));
         }
     }
 
-    private BackupStats writeBackupZip(Path target, Path sqlFile, String dbName, String type,
-                                       LocalDateTime createdAt) throws IOException {
+    private BackupStats writeBackupZip(
+            Path target, Path sqlFile, String dbName, String type, LocalDateTime createdAt)
+            throws IOException {
         BackupStats stats = new BackupStats();
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(target))) {
             BackupArchive archive = new BackupArchive(zos);
@@ -162,11 +180,17 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             if (Files.isDirectory(uploadRoot)) {
                 List<Path> files;
                 try (Stream<Path> paths = Files.walk(uploadRoot)) {
-                    files = paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
-                            .sorted().toList();
+                    files =
+                            paths.filter(
+                                            path ->
+                                                    Files.isRegularFile(
+                                                            path, LinkOption.NOFOLLOW_LINKS))
+                                    .sorted()
+                                    .toList();
                 }
                 for (Path file : files) {
-                    String relative = uploadRoot.relativize(file).toString().replace(File.separatorChar, '/');
+                    String relative =
+                            uploadRoot.relativize(file).toString().replace(File.separatorChar, '/');
                     // 任一 uploads 文件读取失败则让本次本地备份失败，避免留下无校验值的部分条目。
                     ArchivedFile archived = archive.file(file, "uploads/" + relative);
                     stats.fileCount++;
@@ -188,18 +212,20 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             manifest.put("warnings", stats.warnings);
             manifest.put("checksumAlgorithm", "SHA-256");
             manifest.put("checksumsEntry", "checksums.sha256");
-            byte[] manifestBytes = objectMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsBytes(manifest);
+            byte[] manifestBytes =
+                    objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest);
             archive.bytes("manifest.json", manifestBytes);
-            archive.bytes("checksums.sha256",
-                    (String.join("\n", archive.checksums) + "\n").getBytes(StandardCharsets.UTF_8), false);
+            archive.bytes(
+                    "checksums.sha256",
+                    (String.join("\n", archive.checksums) + "\n").getBytes(StandardCharsets.UTF_8),
+                    false);
         }
         return stats;
     }
 
     @Override
     public List<BackupRecord> listAll() {
-        return list(new LambdaQueryWrapper<BackupRecord>().orderByDesc(BackupRecord::getId));
+        return baseMapper.selectAllOrderByIdDesc();
     }
 
     @Override
@@ -228,9 +254,7 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
     @Override
     public void cleanup(String type, int retentionDays) {
         LocalDateTime threshold = LocalDateTime.now().minusDays(retentionDays);
-        List<BackupRecord> expired = list(new LambdaQueryWrapper<BackupRecord>()
-                .eq(BackupRecord::getBackupType, type)
-                .lt(BackupRecord::getCreateTime, threshold));
+        List<BackupRecord> expired = baseMapper.selectExpired(type, threshold);
         for (BackupRecord record : expired) {
             deleteFileQuietly(record.getFilePath());
             removeById(record.getId());
@@ -378,8 +402,7 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         }
     }
 
-    private record ArchivedFile(String entryName, long size) {
-    }
+    private record ArchivedFile(String entryName, long size) {}
 
     private static class BackupStats {
         private int fileCount;

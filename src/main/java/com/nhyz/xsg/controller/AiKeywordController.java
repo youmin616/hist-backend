@@ -4,7 +4,9 @@ import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.AiKeyword;
 import com.nhyz.xsg.service.entity.AiKeywordService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,9 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * AI 探查词库(仅 ADMIN)
- */
+/** AI 探查词库(仅 ADMIN) */
 @RestController
 @RequestMapping("/ai/keyword")
 @RequiredArgsConstructor
@@ -49,9 +49,7 @@ public class AiKeywordController extends AiBaseController {
         return R.ok();
     }
 
-    /**
-     * 修改探查关键词（PUT /ai/keyword/{id}，需登录且仅 ADMIN）
-     */
+    /** 修改探查关键词（PUT /ai/keyword/{id}，需登录且仅 ADMIN） */
     @PutMapping("/{id}")
     @OpLog(value = "修改探查关键词", module = "AI探查")
     public R<Void> update(@PathVariable Long id, @RequestBody AiKeyword keyword) {
@@ -60,9 +58,7 @@ public class AiKeywordController extends AiBaseController {
         return R.ok();
     }
 
-    /**
-     * 删除探查关键词（DELETE /ai/keyword/{id}，需登录且仅 ADMIN）
-     */
+    /** 删除探查关键词（DELETE /ai/keyword/{id}，需登录且仅 ADMIN） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除探查关键词", module = "AI探查")
     public R<Void> delete(@PathVariable Long id) {

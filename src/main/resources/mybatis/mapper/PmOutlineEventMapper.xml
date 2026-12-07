@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmOutlineEventMapper">
+
+    <select id="selectByOutlineId" resultType="com.nhyz.xsg.entity.po.PmOutlineEvent">
+        SELECT *
+        FROM pm_outline_event
+        WHERE outline_id = #{outlineId}
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmOutlineEvent">
+        SELECT *
+        FROM pm_outline_event
+        WHERE project_id = #{projectId}
+        ORDER BY id ASC
+    </select>
+</mapper>

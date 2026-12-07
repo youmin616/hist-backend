@@ -4,13 +4,12 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * AI探查来源(RSS)
- */
+/** AI探查来源(RSS) */
 @Data
 @TableName("ai_source")
 public class AiSource {
@@ -38,6 +37,5 @@ public class AiSource {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

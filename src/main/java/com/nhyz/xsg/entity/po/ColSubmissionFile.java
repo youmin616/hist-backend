@@ -3,11 +3,10 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
-/**
- * 投稿附件
- */
+/** 投稿附件 */
 @Data
 @TableName("col_submission_file")
 public class ColSubmissionFile {

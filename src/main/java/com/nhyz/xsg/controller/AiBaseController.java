@@ -5,9 +5,7 @@ import com.nhyz.xsg.security.SecurityUtil;
 
 import java.util.Arrays;
 
-/**
- * AI 模块角色校验基类
- */
+/** AI 模块角色校验基类 */
 abstract class AiBaseController {
 
     /** 词库、来源、探查触发和运行日志：超级管理员与全板块编辑员均可使用。 */

@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 各板块内容统计视图
- */
+/** 各板块内容统计视图 */
 @Data
 public class SectionContentStatVO {
 

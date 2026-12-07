@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.OpsTicketEventMapper">
+
+    <select id="selectByTicketIdOrderByTime" resultType="com.nhyz.xsg.entity.po.OpsTicketEvent">
+        SELECT *
+        FROM ops_ticket_event
+        WHERE ticket_id = #{ticketId}
+        ORDER BY create_time ASC, id ASC
+    </select>
+
+</mapper>

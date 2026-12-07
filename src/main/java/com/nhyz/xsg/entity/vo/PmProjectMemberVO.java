@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 项目团队成员列表项视图(含成员姓名/板块名称)
- */
+/** 项目团队成员列表项视图(含成员姓名/板块名称) */
 @Data
 public class PmProjectMemberVO {
 

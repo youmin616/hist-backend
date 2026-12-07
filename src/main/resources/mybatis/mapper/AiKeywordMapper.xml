@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.AiKeywordMapper">
+
+    <select id="selectBySection" resultType="com.nhyz.xsg.entity.po.AiKeyword">
+        SELECT *
+        FROM ai_keyword
+        <where>
+            <if test="sectionCode != null">
+                AND section_code = #{sectionCode}
+            </if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+    <select id="countBySectionAndKeyword" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM ai_keyword
+        WHERE section_code = #{sectionCode}
+          AND keyword = #{keyword}
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
+    <select id="selectEnabled" resultType="com.nhyz.xsg.entity.po.AiKeyword">
+        SELECT *
+        FROM ai_keyword
+        WHERE status = 1
+    </select>
+
+</mapper>

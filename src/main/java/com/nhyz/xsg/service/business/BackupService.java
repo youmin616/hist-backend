@@ -6,9 +6,7 @@ import com.nhyz.xsg.entity.po.BackupRecord;
 import java.io.File;
 import java.util.List;
 
-/**
- * 备份服务接口：mysqldump SQL 与 uploads 实体文件组成 ZIP，并记录可选云镜像状态
- */
+/** 备份服务接口：mysqldump SQL 与 uploads 实体文件组成 ZIP，并记录可选云镜像状态 */
 public interface BackupService extends IService<BackupRecord> {
 
     /**
@@ -47,7 +45,7 @@ public interface BackupService extends IService<BackupRecord> {
     /**
      * 清理 retentionDays 天前的指定类型备份(记录+文件)
      *
-     * @param type          备份类型
+     * @param type 备份类型
      * @param retentionDays 保留天数
      */
     void cleanup(String type, int retentionDays);

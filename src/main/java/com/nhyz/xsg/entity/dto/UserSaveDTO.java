@@ -1,13 +1,12 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
 import java.util.List;
 
-/**
- * 用户保存(创建/更新)请求参数
- */
+/** 用户保存(创建/更新)请求参数 */
 @Data
 public class UserSaveDTO {
 

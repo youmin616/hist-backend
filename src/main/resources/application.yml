@@ -36,6 +36,8 @@ spring:
 
 # ============================ MyBatis-Plus 配置 ============================
 mybatis-plus:
+  # 自定义查询统一维护在 XML，Java 仅保留 MyBatis-Plus 通用 CRUD。
+  mapper-locations: classpath:mybatis/mapper/*.xml
   configuration:
     # 数据库下划线列名与实体驼峰属性自动映射（如 task_name -> taskName）
     map-underscore-to-camel-case: true

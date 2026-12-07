@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmOutlineFileMapper">
+
+    <select id="selectByOutlineId" resultType="com.nhyz.xsg.entity.po.PmOutlineFile">
+        SELECT *
+        FROM pm_outline_file
+        WHERE outline_id = #{outlineId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByOutlineIds" resultType="com.nhyz.xsg.entity.po.PmOutlineFile">
+        SELECT *
+        FROM pm_outline_file
+        WHERE outline_id IN
+        <foreach collection="outlineIds" item="outlineId" open="(" separator="," close=")">
+            #{outlineId}
+        </foreach>
+        ORDER BY id ASC
+    </select>
+</mapper>

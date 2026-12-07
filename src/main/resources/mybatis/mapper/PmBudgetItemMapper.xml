@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmBudgetItemMapper">
+
+    <select id="selectTreeByProjectId" resultType="com.nhyz.xsg.entity.po.PmBudgetItem">
+        SELECT *
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmBudgetItem">
+        SELECT *
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+    </select>
+
+    <select id="selectPendingByProjectId" resultType="com.nhyz.xsg.entity.po.PmBudgetItem">
+        SELECT *
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+          AND review_status = 'PENDING'
+        ORDER BY submit_time ASC
+    </select>
+
+    <select id="countByParentId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND parent_id = #{parentId}
+    </select>
+
+    <select id="countByProjectId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+    </select>
+
+    <select id="sumUsedByProjectIds" resultType="map">
+        SELECT project_id AS pid, IFNULL(SUM(used_amount), 0) AS usedTotal
+        FROM pm_budget_item
+        WHERE deleted = 0
+          AND project_id IN
+        <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+            #{projectId}
+        </foreach>
+        GROUP BY project_id
+    </select>
+</mapper>

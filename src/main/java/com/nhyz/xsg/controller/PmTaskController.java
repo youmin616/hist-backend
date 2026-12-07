@@ -7,7 +7,9 @@ import com.nhyz.xsg.entity.vo.TaskVO;
 import com.nhyz.xsg.entity.vo.TaskWarningsVO;
 import com.nhyz.xsg.service.business.PmTaskService;
 import com.nhyz.xsg.service.business.PmTaskStatusService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,9 +34,10 @@ public class PmTaskController {
 
     /** 查询本项目内与当前用户相关的任务（本人执行或本人发布）。 */
     @GetMapping("/list")
-    public R<List<TaskVO>> list(@RequestParam Long projectId,
-                                @RequestParam(required = false) String status,
-                                @RequestParam(required = false) Long assigneeId) {
+    public R<List<TaskVO>> list(
+            @RequestParam Long projectId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long assigneeId) {
         taskStatusService.advanceStartedTasks();
         return R.ok(taskService.listTasks(projectId, status, assigneeId));
     }
@@ -48,10 +51,11 @@ public class PmTaskController {
 
     /** 项目任务执行台：只返回当前用户负责且其有权访问的项目任务。 */
     @GetMapping("/all")
-    public R<List<TaskVO>> all(@RequestParam(required = false) Long projectId,
-                               @RequestParam(required = false) String status,
-                               @RequestParam(defaultValue = "false") boolean onlyUnfinished,
-                               @RequestParam(defaultValue = "true") boolean onlyMine) {
+    public R<List<TaskVO>> all(
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "false") boolean onlyUnfinished,
+            @RequestParam(defaultValue = "true") boolean onlyMine) {
         taskStatusService.advanceStartedTasks();
         return R.ok(taskService.listAllProjects(projectId, status, onlyUnfinished, onlyMine));
     }
@@ -84,9 +88,12 @@ public class PmTaskController {
     /** 执行人勾选或取消清单项，后端按权重自动计算进度与状态。 */
     @PutMapping("/{id}/items/{index}/complete")
     @OpLog(value = "更新任务清单", module = "任务督办")
-    public R<Void> completeItem(@PathVariable Long id, @PathVariable Integer index,
-                                @RequestBody(required = false) Map<String, Boolean> body) {
-        taskService.completeItem(id, index, body == null || !body.containsKey("done") || body.get("done"));
+    public R<Void> completeItem(
+            @PathVariable Long id,
+            @PathVariable Integer index,
+            @RequestBody(required = false) Map<String, Boolean> body) {
+        taskService.completeItem(
+                id, index, body == null || !body.containsKey("done") || body.get("done"));
         return R.ok();
     }
 

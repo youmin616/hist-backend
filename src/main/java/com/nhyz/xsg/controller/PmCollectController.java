@@ -6,7 +6,9 @@ import com.nhyz.xsg.entity.po.PmCollectItem;
 import com.nhyz.xsg.entity.vo.CollectItemVO;
 import com.nhyz.xsg.entity.vo.CollectStatsVO;
 import com.nhyz.xsg.service.entity.PmCollectItemService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,9 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 收资清单接口(收资项维护与缺项统计)
- */
+/** 收资清单接口(收资项维护与缺项统计) */
 @RestController
 @RequestMapping("/pm/collect")
 @RequiredArgsConstructor
@@ -34,9 +34,10 @@ public class PmCollectController {
      * projectId 可空（默认校史馆项目 1），sectionCode/status 可空；回填板块、资料文件与真实内容状态。
      */
     @GetMapping("/list")
-    public R<List<CollectItemVO>> list(@RequestParam(defaultValue = "1") Long projectId,
-                                       @RequestParam(required = false) String sectionCode,
-                                       @RequestParam(required = false) String status) {
+    public R<List<CollectItemVO>> list(
+            @RequestParam(defaultValue = "1") Long projectId,
+            @RequestParam(required = false) String sectionCode,
+            @RequestParam(required = false) String status) {
         return R.ok(collectItemService.listItems(projectId, sectionCode, status));
     }
 
@@ -62,9 +63,7 @@ public class PmCollectController {
         return R.ok();
     }
 
-    /**
-     * 删除收资项（DELETE /pm/collect/{id}，需登录，逻辑删除）
-     */
+    /** 删除收资项（DELETE /pm/collect/{id}，需登录，逻辑删除） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除收资项", module = "收资管理")
     public R<Void> delete(@PathVariable Long id) {

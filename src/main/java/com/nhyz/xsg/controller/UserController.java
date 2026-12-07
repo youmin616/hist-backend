@@ -6,12 +6,14 @@ import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.dto.UserSaveDTO;
 import com.nhyz.xsg.entity.po.SysUser;
-import com.nhyz.xsg.entity.po.SysRole;
 import com.nhyz.xsg.exception.BizException;
-import com.nhyz.xsg.mapper.SysRoleMapper;
+import com.nhyz.xsg.service.entity.SysRoleService;
 import com.nhyz.xsg.service.entity.SysUserService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,34 +24,35 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 用户管理
- */
+/** 用户管理 */
 @RestController
 @RequestMapping("/system/user")
 @RequiredArgsConstructor
 public class UserController {
 
     private final SysUserService userService;
-    private final SysRoleMapper roleMapper;
+    private final SysRoleService roleService;
 
     /**
      * 分页查询用户列表（GET /system/user/page，需登录的管理端用户）<br>
      * 参数：current/size 分页；username 用户名模糊筛选；status 账号状态筛选。
      */
     @GetMapping("/page")
-    public R<PageResult<SysUser>> page(@RequestParam(defaultValue = "1") long current,
-                                       @RequestParam(defaultValue = "10") long size,
-                                       @RequestParam(required = false) String username,
-                                       @RequestParam(required = false) Integer status) {
+    public R<PageResult<SysUser>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) Integer status) {
         // 所有登录用户均可查看账号职责；非管理员不返回手机号与邮箱。
         Page<SysUser> page = userService.pageQuery(current, size, username, status);
         // 非 ADMIN 隐藏手机号与邮箱（内部审核员/全板块编辑员只读选派，不允许查看敏感信息）
         if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
-            page.getRecords().forEach(u -> {
-                u.setPhone(null);
-                u.setEmail(null);
-            });
+            page.getRecords()
+                    .forEach(
+                            u -> {
+                                u.setPhone(null);
+                                u.setEmail(null);
+                            });
         }
         return R.ok(PageResult.of(page));
     }
@@ -84,8 +87,7 @@ public class UserController {
 
     /** 按角色编码查角色ID（选派权限校验用） */
     private Long roleIdOf(String code) {
-        return roleMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.nhyz.xsg.entity.po.SysRole>()
-                .eq(com.nhyz.xsg.entity.po.SysRole::getCode, code)).getId();
+        return roleService.getByCode(code).getId();
     }
 
     /**
@@ -107,7 +109,9 @@ public class UserController {
                 allowed.add(roleIdOf("SECTION_EDITOR"));
                 allowed.add(roleIdOf("LIB_EDITOR"));
             }
-            if (dto.getRoleIds() == null || dto.getRoleIds().isEmpty() || !allowed.containsAll(dto.getRoleIds())) {
+            if (dto.getRoleIds() == null
+                    || dto.getRoleIds().isEmpty()
+                    || !allowed.containsAll(dto.getRoleIds())) {
                 throw new BizException(403, "只能选择当前账号有权选派的角色");
             }
             // 有限选派只做角色追加，不允许擦除原角色、个人资料或原有板块授权。
@@ -131,9 +135,7 @@ public class UserController {
         return R.ok();
     }
 
-    /**
-     * 删除用户（DELETE /system/user/{id}，需登录）
-     */
+    /** 删除用户（DELETE /system/user/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除用户", module = "用户管理")
     public R<Void> delete(@PathVariable Long id) {

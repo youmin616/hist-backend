@@ -3,13 +3,12 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 成果归档包(按项目打包归档, 锁定不可修改)
- */
+/** 成果归档包(按项目打包归档, 锁定不可修改) */
 @Data
 @TableName("pm_result_package")
 public class PmResultPackage {

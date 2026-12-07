@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nhyz.xsg.entity.po.PmOutlineDoc;
 import com.nhyz.xsg.entity.po.PmOutlineEvent;
@@ -12,7 +11,9 @@ import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.PmAccessService;
 import com.nhyz.xsg.service.entity.PmOutlineEventService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -49,19 +50,26 @@ public class PmOutlineEventServiceImpl extends ServiceImpl<PmOutlineEventMapper,
             throw new BizException("纲要文档不存在");
         }
         accessService.requireMember(doc.getProjectId());
-        List<PmOutlineEvent> events = list(new LambdaQueryWrapper<PmOutlineEvent>()
-                .eq(PmOutlineEvent::getOutlineId, outlineId).orderByDesc(PmOutlineEvent::getId));
+        List<PmOutlineEvent> events = baseMapper.selectByOutlineId(outlineId);
         if (events.isEmpty()) {
             return List.of();
         }
-        List<Long> userIds = events.stream().map(PmOutlineEvent::getOperatorId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> users = userIds.isEmpty() ? Map.of() : userMapper.selectBatchIds(userIds)
-                .stream().collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        events.forEach(e -> {
-            SysUser user = e.getOperatorId() == null ? null : users.get(e.getOperatorId());
-            e.setOperatorName(user == null ? "系统" : user.getNickname());
-        });
+        List<Long> userIds =
+                events.stream()
+                        .map(PmOutlineEvent::getOperatorId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> users =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : userMapper.selectBatchIds(userIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        events.forEach(
+                e -> {
+                    SysUser user = e.getOperatorId() == null ? null : users.get(e.getOperatorId());
+                    e.setOperatorName(user == null ? "系统" : user.getNickname());
+                });
         return events;
     }
 }

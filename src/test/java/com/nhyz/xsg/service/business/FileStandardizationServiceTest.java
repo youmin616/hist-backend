@@ -1,26 +1,27 @@
 package com.nhyz.xsg.service.business;
 
-import com.nhyz.xsg.entity.po.SysFile;
-import com.nhyz.xsg.mapper.SysFileMapper;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.mapper.SysFileMapper;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import javax.imageio.ImageIO;
+
 /** 文件摘要与图片标准化测试。 */
 class FileStandardizationServiceTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
     @Test
     void sha256MatchesFileContent() throws Exception {
@@ -45,7 +46,8 @@ class FileStandardizationServiceTest {
         SysFileMapper mapper = mock(SysFileMapper.class);
         when(mapper.selectById(1L)).thenReturn(file);
         CloudStorageService cloud = mock(CloudStorageService.class);
-        when(cloud.put(any(), anyString())).thenReturn(CloudStorageService.CloudUploadResult.local("测试"));
+        when(cloud.put(any(), anyString()))
+                .thenReturn(CloudStorageService.CloudUploadResult.local("测试"));
         FileStandardizationService service = new FileStandardizationService(mapper, cloud);
         ReflectionTestUtils.setField(service, "uploadDir", tempDir.toString());
 

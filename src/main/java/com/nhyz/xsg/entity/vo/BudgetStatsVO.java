@@ -5,9 +5,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * 预算统计返回视图
- */
+/** 预算统计返回视图 */
 @Data
 public class BudgetStatsVO {
 
@@ -35,9 +33,7 @@ public class BudgetStatsVO {
     /** 超支科目(used_amount>amount) */
     private List<OverBudgetItem> overBudgetItems;
 
-    /**
-     * 超支科目项
-     */
+    /** 超支科目项 */
     @Data
     public static class OverBudgetItem {
         /** 科目ID（id） */

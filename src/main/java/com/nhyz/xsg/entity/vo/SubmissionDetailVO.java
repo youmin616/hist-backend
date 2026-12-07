@@ -5,9 +5,7 @@ import lombok.EqualsAndHashCode;
 
 import java.util.List;
 
-/**
- * 投稿详情视图(含附件列表)
- */
+/** 投稿详情视图(含附件列表) */
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class SubmissionDetailVO extends SubmissionVO {
@@ -18,9 +16,7 @@ public class SubmissionDetailVO extends SubmissionVO {
     /** 附件列表 */
     private List<FileItem> files;
 
-    /**
-     * 附件项
-     */
+    /** 附件项 */
     @Data
     public static class FileItem {
         /** 文件ID（file_id） */

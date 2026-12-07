@@ -1,32 +1,30 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.MaterialAuditDTO;
 import com.nhyz.xsg.entity.po.AiMaterial;
-import com.nhyz.xsg.mapper.AiMaterialMapper;
-import com.nhyz.xsg.service.entity.AiMaterialService;
-import com.nhyz.xsg.entity.vo.AiMaterialVO;
-import com.nhyz.xsg.entity.vo.AiStatsVO;
 import com.nhyz.xsg.entity.po.LibMaterial;
-import com.nhyz.xsg.mapper.LibMaterialMapper;
-import com.nhyz.xsg.entity.po.SecSection;
-import com.nhyz.xsg.mapper.SecSectionMapper;
+import com.nhyz.xsg.entity.po.PmProjectMember;
 import com.nhyz.xsg.entity.po.SecContent;
 import com.nhyz.xsg.entity.po.SecContentVersion;
-import com.nhyz.xsg.entity.po.PmProjectMember;
+import com.nhyz.xsg.entity.po.SecSection;
 import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.entity.vo.AiMaterialVO;
+import com.nhyz.xsg.entity.vo.AiStatsVO;
 import com.nhyz.xsg.entity.vo.PmProjectMemberVO;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.mapper.AiMaterialMapper;
+import com.nhyz.xsg.mapper.LibMaterialMapper;
 import com.nhyz.xsg.mapper.SecContentMapper;
 import com.nhyz.xsg.mapper.SecContentVersionMapper;
-import com.nhyz.xsg.mapper.PmProjectMemberMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.SensitiveContentService;
+import com.nhyz.xsg.service.entity.AiMaterialService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,69 +37,81 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * AI 采集素材实现: 素材审核(ADOPT 同步入资料库)、转板块内容草稿、采集量统计。
- * 板块编码 → 资料库分类由 SECTION_CATEGORY_MAP 固定映射。
- */
+/** AI 采集素材实现: 素材审核(ADOPT 同步入资料库)、转板块内容草稿、采集量统计。 板块编码 → 资料库分类由 SECTION_CATEGORY_MAP 固定映射。 */
 @Service
 @RequiredArgsConstructor
 public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMaterial>
         implements AiMaterialService {
 
     /** 板块 → 资料库分类映射 */
-    private static final Map<String, String> SECTION_CATEGORY_MAP = Map.of(
-            "HISTORY", "大事记",
-            "TEACHER", "人物",
-            "MORAL", "活动",
-            "ACHIEVEMENT", "荣誉",
-            "CULTURE", "活动",
-            "ALUMNI", "人物",
-            "FUTURE", "文档");
+    private static final Map<String, String> SECTION_CATEGORY_MAP =
+            Map.of(
+                    "HISTORY", "大事记",
+                    "TEACHER", "人物",
+                    "MORAL", "活动",
+                    "ACHIEVEMENT", "荣誉",
+                    "CULTURE", "活动",
+                    "ALUMNI", "人物",
+                    "FUTURE", "文档");
 
     /** AI 素材统一归属默认校史馆项目。 */
     private static final long DEFAULT_PROJECT_ID = 1L;
 
-    private final SecSectionMapper sectionMapper;
     private final LibMaterialMapper libMaterialMapper;
     private final SecContentMapper contentMapper;
     private final SecContentVersionMapper contentVersionMapper;
-    private final PmProjectMemberMapper projectMemberMapper;
     private final SysUserMapper sysUserMapper;
     private final com.nhyz.xsg.mapper.SysFileMapper sysFileMapper;
     private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
     private final com.nhyz.xsg.service.business.SensitiveContentService sensitiveContentService;
 
     @Override
-    public Page<AiMaterialVO> pageQuery(long current, long size, String sectionCode, String status, String title) {
-        Page<AiMaterial> page = page(new Page<>(current, size), new LambdaQueryWrapper<AiMaterial>()
-                .eq(StringUtils.hasText(sectionCode), AiMaterial::getSectionCode, sectionCode)
-                .eq(StringUtils.hasText(status), AiMaterial::getStatus, status)
-                .like(StringUtils.hasText(title), AiMaterial::getTitle, title)
-                .orderByDesc(AiMaterial::getId));
+    public Page<AiMaterialVO> pageQuery(
+            long current, long size, String sectionCode, String status, String title) {
+        Page<AiMaterial> page =
+                baseMapper.selectPageQuery(
+                        new Page<>(current, size),
+                        StringUtils.hasText(sectionCode) ? sectionCode : null,
+                        StringUtils.hasText(status) ? status : null,
+                        StringUtils.hasText(title) ? title : null);
 
         List<AiMaterial> records = page.getRecords();
         // 批量查板块再按 code 建索引回填板块名称, 避免 N+1
         List<String> codes = records.stream().map(AiMaterial::getSectionCode).distinct().toList();
-        Map<String, SecSection> sectionMap = codes.isEmpty() ? Map.of()
-                : sectionMapper.selectList(new LambdaQueryWrapper<SecSection>().in(SecSection::getCode, codes))
-                        .stream().collect(Collectors.toMap(SecSection::getCode, Function.identity()));
+        Map<String, SecSection> sectionMap =
+                codes.isEmpty()
+                        ? Map.of()
+                        : baseMapper.selectSectionsByCodes(codes).stream()
+                                .collect(
+                                        Collectors.toMap(SecSection::getCode, Function.identity()));
         // 批量回填负责人昵称，避免列表逐条查询用户。
-        List<Long> assigneeIds = records.stream().map(AiMaterial::getAssigneeId)
-                .filter(id -> id != null).distinct().toList();
-        Map<Long, SysUser> assigneeMap = assigneeIds.isEmpty() ? Map.of()
-                : sysUserMapper.selectBatchIds(assigneeIds).stream()
-                        .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        List<Long> assigneeIds =
+                records.stream()
+                        .map(AiMaterial::getAssigneeId)
+                        .filter(id -> id != null)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> assigneeMap =
+                assigneeIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(assigneeIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
 
         Page<AiMaterialVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(records.stream().map(m -> {
-            AiMaterialVO vo = new AiMaterialVO();
-            BeanUtils.copyProperties(m, vo);
-            SecSection section = sectionMap.get(m.getSectionCode());
-            vo.setSectionName(section != null ? section.getName() : null);
-            SysUser assignee = assigneeMap.get(m.getAssigneeId());
-            vo.setAssigneeNickname(assignee != null ? assignee.getNickname() : null);
-            return vo;
-        }).toList());
+        voPage.setRecords(
+                records.stream()
+                        .map(
+                                m -> {
+                                    AiMaterialVO vo = new AiMaterialVO();
+                                    BeanUtils.copyProperties(m, vo);
+                                    SecSection section = sectionMap.get(m.getSectionCode());
+                                    vo.setSectionName(section != null ? section.getName() : null);
+                                    SysUser assignee = assigneeMap.get(m.getAssigneeId());
+                                    vo.setAssigneeNickname(
+                                            assignee != null ? assignee.getNickname() : null);
+                                    return vo;
+                                })
+                        .toList());
         return voPage;
     }
 
@@ -132,9 +142,12 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             // 同步写入资料库；默认文档板块如上传的是图片/视频原件，则按真实附件类型归档。
             String category = SECTION_CATEGORY_MAP.getOrDefault(material.getSectionCode(), "文档");
             if ("文档".equals(category) && material.getFileId() != null) {
-                com.nhyz.xsg.entity.po.SysFile original = sysFileMapper.selectById(material.getFileId());
-                String contentType = original == null || original.getContentType() == null
-                        ? "" : original.getContentType().toLowerCase();
+                com.nhyz.xsg.entity.po.SysFile original =
+                        sysFileMapper.selectById(material.getFileId());
+                String contentType =
+                        original == null || original.getContentType() == null
+                                ? ""
+                                : original.getContentType().toLowerCase();
                 if (contentType.startsWith("image/")) {
                     category = "图片";
                 } else if (contentType.startsWith("video/")) {
@@ -146,15 +159,18 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             lib.setTitle(material.getTitle());
             lib.setDescription(material.getSummary());
             lib.setTags(material.getAiTags());
-            lib.setYear(StringUtils.hasText(material.getYears())
-                    ? material.getYears().split(",")[0] : null);
+            lib.setYear(
+                    StringUtils.hasText(material.getYears())
+                            ? material.getYears().split(",")[0]
+                            : null);
             lib.setFileId(material.getFileId());
             lib.setSource(material.getSourceName());
             lib.setSourceType("AI采集");
             lib.setStatus("ENABLED");
             standardizationService.validate(lib.getFileId(), lib.getCategory());
             libMaterialMapper.insert(lib);
-            standardizationService.standardize(lib.getFileId(), lib.getCategory(), lib.getYear(), lib.getId());
+            standardizationService.standardize(
+                    lib.getFileId(), lib.getCategory(), lib.getYear(), lib.getId());
         } else if ("DISCARD".equals(dto.getAction())) {
             material.setStatus(AiMaterial.STATUS_DISCARDED);
             material.setAuditRemark(dto.getAuditRemark());
@@ -175,8 +191,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         if (material.getContentId() != null) {
             return material.getContentId();
         }
-        SecSection section = sectionMapper.selectOne(
-                new LambdaQueryWrapper<SecSection>().eq(SecSection::getCode, material.getSectionCode()));
+        SecSection section = baseMapper.selectSectionByCode(material.getSectionCode());
         if (section == null) {
             throw new BizException("素材所属板块不存在: " + material.getSectionCode());
         }
@@ -184,13 +199,16 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         SecContent content = new SecContent();
         content.setSectionId(section.getId());
         content.setTitle(material.getTitle());
-        content.setContent(StringUtils.hasText(material.getContent())
-                ? material.getContent() : material.getSummary());
+        content.setContent(
+                StringUtils.hasText(material.getContent())
+                        ? material.getContent()
+                        : material.getSummary());
         content.setContentType("ARTICLE");
         content.setIsTop(0);
         content.setStatus(SecContent.STATUS_DRAFT);
         content.setCreatorId(SecurityUtil.getUserId());
-        SensitiveContentService.ScanResult scan = sensitiveContentService.scan(content.getTitle(), content.getContent());
+        SensitiveContentService.ScanResult scan =
+                sensitiveContentService.scan(content.getTitle(), content.getContent());
         content.setSensitiveFlag(scan.hit() ? 1 : 0);
         content.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
         contentMapper.insert(content);
@@ -214,8 +232,10 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
     @Override
     public void autoAssign(AiMaterial material) {
         // 板块专项负责人优先，其后依次兜底资料负责人、总负责人。
-        PmProjectMember member = StringUtils.hasText(material.getSectionCode())
-                ? findDefaultMember(PmProjectMember.DUTY_SECTION, material.getSectionCode()) : null;
+        PmProjectMember member =
+                StringUtils.hasText(material.getSectionCode())
+                        ? findDefaultMember(PmProjectMember.DUTY_SECTION, material.getSectionCode())
+                        : null;
         if (member == null) {
             member = findDefaultMember(PmProjectMember.DUTY_DATA, null);
         }
@@ -236,9 +256,7 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
             throw new BizException("被改派人不能为空");
         }
         AiMaterial material = detail(id);
-        Long memberCount = projectMemberMapper.selectCount(new LambdaQueryWrapper<PmProjectMember>()
-                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
-                .eq(PmProjectMember::getUserId, assigneeId));
+        Long memberCount = baseMapper.countProjectMember(DEFAULT_PROJECT_ID, assigneeId);
         if (memberCount == null || memberCount == 0) {
             throw new BizException("被改派人必须是默认校史馆项目成员");
         }
@@ -250,31 +268,28 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
     @Override
     public List<PmProjectMemberVO> assigneeOptions() {
         requireAssignRole();
-        List<PmProjectMember> members = projectMemberMapper.selectList(new LambdaQueryWrapper<PmProjectMember>()
-                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
-                .orderByAsc(PmProjectMember::getId));
+        List<PmProjectMember> members = baseMapper.selectProjectMembers(DEFAULT_PROJECT_ID);
         if (members.isEmpty()) {
             return List.of();
         }
         List<Long> userIds = members.stream().map(PmProjectMember::getUserId).distinct().toList();
-        Map<Long, SysUser> userMap = sysUserMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        return members.stream().map(member -> {
-            PmProjectMemberVO vo = new PmProjectMemberVO();
-            BeanUtils.copyProperties(member, vo);
-            SysUser user = userMap.get(member.getUserId());
-            vo.setUserName(user != null ? user.getNickname() : null);
-            return vo;
-        }).toList();
+        Map<Long, SysUser> userMap =
+                sysUserMapper.selectBatchIds(userIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return members.stream()
+                .map(
+                        member -> {
+                            PmProjectMemberVO vo = new PmProjectMemberVO();
+                            BeanUtils.copyProperties(member, vo);
+                            SysUser user = userMap.get(member.getUserId());
+                            vo.setUserName(user != null ? user.getNickname() : null);
+                            return vo;
+                        })
+                .toList();
     }
 
     private PmProjectMember findDefaultMember(String duty, String sectionCode) {
-        return projectMemberMapper.selectOne(new LambdaQueryWrapper<PmProjectMember>()
-                .eq(PmProjectMember::getProjectId, DEFAULT_PROJECT_ID)
-                .eq(PmProjectMember::getDuty, duty)
-                .eq(StringUtils.hasText(sectionCode), PmProjectMember::getSectionCode, sectionCode)
-                .orderByAsc(PmProjectMember::getId)
-                .last("LIMIT 1"));
+        return baseMapper.selectDefaultProjectMember(DEFAULT_PROJECT_ID, duty, sectionCode);
     }
 
     private void requireAssignRole() {
@@ -290,37 +305,35 @@ public class AiMaterialServiceImpl extends ServiceImpl<AiMaterialMapper, AiMater
         LocalDateTime weekStart = todayStart.minusDays(7);
         LocalDateTime monthStart = todayStart.minusDays(30);
 
-        vo.setTodayCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .ge(AiMaterial::getCollectedAt, todayStart)));
-        vo.setWeekCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .ge(AiMaterial::getCollectedAt, weekStart)));
-        vo.setMonthCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .ge(AiMaterial::getCollectedAt, monthStart)));
-        vo.setPendingCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .eq(AiMaterial::getStatus, AiMaterial.STATUS_PENDING)));
-        vo.setAdoptedCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .eq(AiMaterial::getStatus, AiMaterial.STATUS_ADOPTED)));
-        vo.setDiscardedCount(count(new LambdaQueryWrapper<AiMaterial>()
-                .eq(AiMaterial::getStatus, AiMaterial.STATUS_DISCARDED)));
+        vo.setTodayCount(baseMapper.countCollectedSince(todayStart));
+        vo.setWeekCount(baseMapper.countCollectedSince(weekStart));
+        vo.setMonthCount(baseMapper.countCollectedSince(monthStart));
+        vo.setPendingCount(baseMapper.countByStatus(AiMaterial.STATUS_PENDING));
+        vo.setAdoptedCount(baseMapper.countByStatus(AiMaterial.STATUS_ADOPTED));
+        vo.setDiscardedCount(baseMapper.countByStatus(AiMaterial.STATUS_DISCARDED));
 
-        List<Map<String, Object>> rows = baseMapper.selectMaps(new QueryWrapper<AiMaterial>()
-                .select("section_code AS sectionCode", "COUNT(*) AS count")
-                .groupBy("section_code")
-                .orderByDesc("count"));
+        List<Map<String, Object>> rows = baseMapper.selectSectionCounts();
         List<String> codes = rows.stream().map(r -> (String) r.get("sectionCode")).toList();
         // 批量查板块名称, 供统计结果展示
-        Map<String, SecSection> sectionMap = codes.isEmpty() ? Map.of()
-                : sectionMapper.selectList(new LambdaQueryWrapper<SecSection>().in(SecSection::getCode, codes))
-                        .stream().collect(Collectors.toMap(SecSection::getCode, Function.identity()));
-        vo.setBySection(rows.stream().map(row -> {
-            AiStatsVO.SectionCount sc = new AiStatsVO.SectionCount();
-            String code = (String) row.get("sectionCode");
-            sc.setSectionCode(code);
-            SecSection section = sectionMap.get(code);
-            sc.setSectionName(section != null ? section.getName() : null);
-            sc.setCount(((Number) row.get("count")).longValue());
-            return sc;
-        }).toList());
+        Map<String, SecSection> sectionMap =
+                codes.isEmpty()
+                        ? Map.of()
+                        : baseMapper.selectSectionsByCodes(codes).stream()
+                                .collect(
+                                        Collectors.toMap(SecSection::getCode, Function.identity()));
+        vo.setBySection(
+                rows.stream()
+                        .map(
+                                row -> {
+                                    AiStatsVO.SectionCount sc = new AiStatsVO.SectionCount();
+                                    String code = (String) row.get("sectionCode");
+                                    sc.setSectionCode(code);
+                                    SecSection section = sectionMap.get(code);
+                                    sc.setSectionName(section != null ? section.getName() : null);
+                                    sc.setCount(((Number) row.get("count")).longValue());
+                                    return sc;
+                                })
+                        .toList());
         return vo;
     }
 }

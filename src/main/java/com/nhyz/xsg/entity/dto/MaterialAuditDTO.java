@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * AI素材审核请求参数
- */
+/** AI素材审核请求参数 */
 @Data
 public class MaterialAuditDTO {
 

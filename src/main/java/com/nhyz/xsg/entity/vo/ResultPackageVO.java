@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 成果归档包返回视图
- */
+/** 成果归档包返回视图 */
 @Data
 public class ResultPackageVO {
 

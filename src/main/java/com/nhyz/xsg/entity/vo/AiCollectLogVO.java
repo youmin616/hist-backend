@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * AI采集运行日志列表项视图(含板块名称)
- */
+/** AI采集运行日志列表项视图(含板块名称) */
 @Data
 public class AiCollectLogVO {
 

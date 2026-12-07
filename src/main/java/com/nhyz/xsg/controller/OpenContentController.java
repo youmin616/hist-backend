@@ -1,15 +1,16 @@
 package com.nhyz.xsg.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.SecSection;
-import com.nhyz.xsg.mapper.SecSectionMapper;
-import com.nhyz.xsg.service.business.SecContentService;
 import com.nhyz.xsg.entity.vo.ContentDetailVO;
 import com.nhyz.xsg.entity.vo.ContentVO;
+import com.nhyz.xsg.service.business.SecContentService;
+import com.nhyz.xsg.service.business.SecSectionService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,15 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 公开内容接口(无需登录, /open/**, 供展示前台使用)
- */
+/** 公开内容接口(无需登录, /open/**, 供展示前台使用) */
 @RestController
 @RequestMapping("/open")
 @RequiredArgsConstructor
 public class OpenContentController {
 
-    private final SecSectionMapper sectionMapper;
+    private final SecSectionService sectionService;
     private final SecContentService contentService;
 
     /**
@@ -35,9 +34,7 @@ public class OpenContentController {
      */
     @GetMapping("/section/list")
     public R<List<SecSection>> sectionList() {
-        return R.ok(sectionMapper.selectList(new LambdaQueryWrapper<SecSection>()
-                .eq(SecSection::getStatus, 1)
-                .orderByAsc(SecSection::getSort)));
+        return R.ok(sectionService.listEnabled());
     }
 
     /**
@@ -45,9 +42,10 @@ public class OpenContentController {
      * 参数 sectionCode：板块编码，可选；只返回已发布内容。
      */
     @GetMapping("/content/page")
-    public R<PageResult<ContentVO>> contentPage(@RequestParam(required = false) String sectionCode,
-                                                @RequestParam(defaultValue = "1") long current,
-                                                @RequestParam(defaultValue = "10") long size) {
+    public R<PageResult<ContentVO>> contentPage(
+            @RequestParam(required = false) String sectionCode,
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size) {
         Page<ContentVO> page = contentService.publicPageQuery(sectionCode, current, size);
         return R.ok(PageResult.of(page));
     }

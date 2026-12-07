@@ -1,19 +1,18 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.PmRequirement;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.PmRequirementMapper;
 import com.nhyz.xsg.service.entity.PmRequirementService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-/**
- * 意向需求存档实现: 各部门意向需求登记与评估状态管理
- */
+/** 意向需求存档实现: 各部门意向需求登记与评估状态管理 */
 @Service
 @RequiredArgsConstructor
 public class PmRequirementServiceImpl extends ServiceImpl<PmRequirementMapper, PmRequirement>
@@ -27,10 +26,7 @@ public class PmRequirementServiceImpl extends ServiceImpl<PmRequirementMapper, P
             throw new BizException("项目ID不能为空");
         }
         accessService.requireMember(projectId);
-        return page(new Page<>(current, size), new LambdaQueryWrapper<PmRequirement>()
-                .eq(PmRequirement::getProjectId, projectId)
-                .eq(StringUtils.hasText(status), PmRequirement::getStatus, status)
-                .orderByDesc(PmRequirement::getId));
+        return baseMapper.selectPageByProject(new Page<>(current, size), projectId, status);
     }
 
     @Override

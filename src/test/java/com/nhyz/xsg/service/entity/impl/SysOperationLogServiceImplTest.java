@@ -1,12 +1,13 @@
 package com.nhyz.xsg.service.entity.impl;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.nhyz.xsg.entity.po.SysOperationLog;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /** 操作日志哈希输入完整性测试。 */
 class SysOperationLogServiceImplTest {

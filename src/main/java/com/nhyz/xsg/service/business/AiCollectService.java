@@ -4,9 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nhyz.xsg.entity.vo.AiCollectLogVO;
 import com.nhyz.xsg.entity.vo.CollectResultVO;
 
-/**
- * AI 采集服务接口: RSS/HTML 真抓取采集引擎与运行日志
- */
+/** AI 采集服务接口: RSS/HTML 真抓取采集引擎与运行日志 */
 public interface AiCollectService {
 
     /**
@@ -22,7 +20,7 @@ public interface AiCollectService {
      * 采集运行日志分页(板块名称联 sec_section)
      *
      * @param current 当前页
-     * @param size    每页条数
+     * @param size 每页条数
      * @return 日志分页结果
      */
     Page<AiCollectLogVO> logPage(long current, long size);

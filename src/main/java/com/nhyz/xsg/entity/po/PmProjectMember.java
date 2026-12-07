@@ -3,19 +3,19 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 项目团队成员(岗位架构)
- */
+/** 项目团队成员(岗位架构) */
 @Data
 @TableName("pm_project_member")
 public class PmProjectMember {
 
     /** 岗位: 总负责人/技术负责人/策划负责人/资料负责人/板块专项负责人 */
     public static final String DUTY_DIRECTOR = "DIRECTOR";
+
     public static final String DUTY_TECH = "TECH";
     public static final String DUTY_PLAN = "PLAN";
     public static final String DUTY_DATA = "DATA";

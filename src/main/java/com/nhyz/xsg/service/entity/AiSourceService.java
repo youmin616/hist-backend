@@ -5,9 +5,7 @@ import com.nhyz.xsg.entity.po.AiSource;
 
 import java.util.List;
 
-/**
- * AI 采集来源管理接口
- */
+/** AI 采集来源管理接口 */
 public interface AiSourceService extends IService<AiSource> {
 
     /**
@@ -29,7 +27,7 @@ public interface AiSourceService extends IService<AiSource> {
     /**
      * 更新采集来源(不允许改所属板块)
      *
-     * @param id     来源ID
+     * @param id 来源ID
      * @param source 待更新字段
      * @throws BizException 来源不存在
      */

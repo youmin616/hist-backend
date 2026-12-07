@@ -1,20 +1,21 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.WorkLogSaveDTO;
 import com.nhyz.xsg.entity.po.PmTask;
 import com.nhyz.xsg.entity.po.PmWorkLog;
+import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.entity.vo.WorkLogVO;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.PmTaskMapper;
 import com.nhyz.xsg.mapper.PmWorkLogMapper;
-import com.nhyz.xsg.service.entity.PmWorkLogService;
-import com.nhyz.xsg.entity.vo.WorkLogVO;
-import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.entity.PmWorkLogService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
@@ -23,10 +24,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 任务工作日志实现: 登记/删除日志, 查询时回填任务名称与用户昵称。
- * 所有日志均限定在项目成员边界内，删除仅限本人。
- */
+/** 任务工作日志实现: 登记/删除日志, 查询时回填任务名称与用户昵称。 所有日志均限定在项目成员边界内，删除仅限本人。 */
 @Service
 @RequiredArgsConstructor
 public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog>
@@ -37,7 +35,8 @@ public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog
     private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     @Override
-    public Page<WorkLogVO> pageQuery(Long projectId, Long taskId, long current, long size, String scope) {
+    public Page<WorkLogVO> pageQuery(
+            Long projectId, Long taskId, long current, long size, String scope) {
         accessService.requireMember(projectId);
         List<Long> scopedTaskIds;
         if (taskId != null) {
@@ -51,44 +50,65 @@ public class PmWorkLogServiceImpl extends ServiceImpl<PmWorkLogMapper, PmWorkLog
             }
             scopedTaskIds = List.of(taskId);
         } else {
-            scopedTaskIds = taskMapper.selectList(new LambdaQueryWrapper<PmTask>()
-                            .eq(PmTask::getProjectId, projectId))
-                    .stream().map(PmTask::getId).toList();
+            scopedTaskIds = taskMapper.selectIdsByProjectId(projectId);
         }
         if (scopedTaskIds.isEmpty()) {
             Page<WorkLogVO> empty = new Page<>(current, size, 0);
             empty.setRecords(List.of());
             return empty;
         }
-        Page<PmWorkLog> page = page(new Page<>(current, size), new LambdaQueryWrapper<PmWorkLog>()
-                .in(PmWorkLog::getTaskId, scopedTaskIds)
-                .eq("mine".equals(scope), PmWorkLog::getUserId, SecurityUtil.getUserId())
-                .orderByDesc(PmWorkLog::getId));
+        Page<PmWorkLog> page =
+                baseMapper.selectPageByTaskIds(
+                        new Page<>(current, size),
+                        scopedTaskIds,
+                        "mine".equals(scope) ? SecurityUtil.getUserId() : null);
         List<PmWorkLog> records = page.getRecords();
 
         // 批量查任务/用户再按 id 建索引回填, 避免逐条查询产生 N+1
-        List<Long> taskIds = records.stream().map(PmWorkLog::getTaskId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, PmTask> taskMap = taskIds.isEmpty() ? Map.of()
-                : taskMapper.selectBatchIds(taskIds).stream()
-                        .collect(Collectors.toMap(PmTask::getId, Function.identity()));
+        List<Long> taskIds =
+                records.stream()
+                        .map(PmWorkLog::getTaskId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, PmTask> taskMap =
+                taskIds.isEmpty()
+                        ? Map.of()
+                        : taskMapper.selectBatchIds(taskIds).stream()
+                                .collect(Collectors.toMap(PmTask::getId, Function.identity()));
 
-        List<Long> userIds = records.stream().map(PmWorkLog::getUserId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> userMap = userIds.isEmpty() ? Map.of()
-                : sysUserMapper.selectBatchIds(userIds).stream()
-                        .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        List<Long> userIds =
+                records.stream()
+                        .map(PmWorkLog::getUserId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> userMap =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(userIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
 
         Page<WorkLogVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(records.stream().map(log -> {
-            WorkLogVO vo = new WorkLogVO();
-            BeanUtils.copyProperties(log, vo);
-            PmTask task = log.getTaskId() == null ? null : taskMap.get(log.getTaskId());
-            vo.setTaskName(task != null ? task.getTaskName() : null);
-            SysUser user = log.getUserId() == null ? null : userMap.get(log.getUserId());
-            vo.setUserName(user != null ? user.getNickname() : null);
-            return vo;
-        }).toList());
+        voPage.setRecords(
+                records.stream()
+                        .map(
+                                log -> {
+                                    WorkLogVO vo = new WorkLogVO();
+                                    BeanUtils.copyProperties(log, vo);
+                                    PmTask task =
+                                            log.getTaskId() == null
+                                                    ? null
+                                                    : taskMap.get(log.getTaskId());
+                                    vo.setTaskName(task != null ? task.getTaskName() : null);
+                                    SysUser user =
+                                            log.getUserId() == null
+                                                    ? null
+                                                    : userMap.get(log.getUserId());
+                                    vo.setUserName(user != null ? user.getNickname() : null);
+                                    return vo;
+                                })
+                        .toList());
         return voPage;
     }
 

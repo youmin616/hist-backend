@@ -2,17 +2,15 @@ package com.nhyz.xsg.service.business;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.nhyz.xsg.entity.vo.LibMaterialVO;
 import com.nhyz.xsg.entity.dto.SettingUpdateDTO;
 import com.nhyz.xsg.entity.po.PortalSetting;
+import com.nhyz.xsg.entity.vo.LibMaterialVO;
 import com.nhyz.xsg.entity.vo.PortalOverviewVO;
 
 import java.util.List;
 import java.util.Map;
 
-/**
- * 门户设置服务接口: 站点配置维护与门户公开数据聚合
- */
+/** 门户设置服务接口: 站点配置维护与门户公开数据聚合 */
 public interface PortalSettingService extends IService<PortalSetting> {
 
     /**
@@ -47,10 +45,10 @@ public interface PortalSettingService extends IService<PortalSetting> {
     /**
      * 公开资料库分页
      *
-     * @param current  页码
-     * @param size     每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @param category 分类过滤(可空)
-     * @param title    标题模糊过滤(可空)
+     * @param title 标题模糊过滤(可空)
      * @return 资料分页 VO(含附件 URL)
      */
     Page<LibMaterialVO> publicMaterialPage(long current, long size, String category, String title);
@@ -58,10 +56,10 @@ public interface PortalSettingService extends IService<PortalSetting> {
     /**
      * 静默记录访问(失败不影响前台)
      *
-     * @param page        访问页面路径
+     * @param page 访问页面路径
      * @param sectionCode 板块编码(可空)
-     * @param ip          访客 IP
-     * @param userAgent   访客 UA
+     * @param ip 访客 IP
+     * @param userAgent 访客 UA
      */
     void recordVisit(String page, String sectionCode, String ip, String userAgent);
 

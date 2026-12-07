@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.AiSourceMapper">
+
+    <select id="selectBySection" resultType="com.nhyz.xsg.entity.po.AiSource">
+        SELECT *
+        FROM ai_source
+        <where>
+            AND deleted = 0
+            <if test="sectionCode != null">
+                AND section_code = #{sectionCode}
+            </if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+    <select id="countBySectionAndUrl" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM ai_source
+        WHERE deleted = 0
+          AND section_code = #{sectionCode}
+          AND source_url = #{sourceUrl}
+    </select>
+
+    <select id="selectEnabledForCollect" resultType="com.nhyz.xsg.entity.po.AiSource">
+        SELECT *
+        FROM ai_source
+        WHERE deleted = 0
+          AND status = 1
+        <if test="!allSections">
+            AND (section_code = #{sectionCode} OR section_code = 'ALL')
+        </if>
+    </select>
+
+</mapper>

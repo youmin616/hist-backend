@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 收资清单项(分板块收资项与缺项跟踪)
- */
+/** 收资清单项(分板块收资项与缺项跟踪) */
 @Data
 @TableName("pm_collect_item")
 public class PmCollectItem {
 
     /** 状态: 缺失 / 已收 */
     public static final String STATUS_MISSING = "MISSING";
+
     public static final String STATUS_COLLECTED = "COLLECTED";
 
     /** 主键（id） */
@@ -51,6 +51,5 @@ public class PmCollectItem {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

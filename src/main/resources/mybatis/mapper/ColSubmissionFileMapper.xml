@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.ColSubmissionFileMapper">
+
+    <select id="selectCountsBySubmissionIds" resultType="map">
+        SELECT submission_id AS submissionId,
+               COALESCE(COUNT(*), 0) AS cnt
+        FROM col_submission_file
+        WHERE submission_id IN
+        <foreach collection="submissionIds" item="submissionId" open="(" separator="," close=")">
+            #{submissionId}
+        </foreach>
+        GROUP BY submission_id
+    </select>
+
+    <select id="selectBySubmissionId" resultType="com.nhyz.xsg.entity.po.ColSubmissionFile">
+        SELECT *
+        FROM col_submission_file
+        WHERE submission_id = #{submissionId}
+    </select>
+
+    <select id="selectBySubmissionIdOrderById" resultType="com.nhyz.xsg.entity.po.ColSubmissionFile">
+        SELECT *
+        FROM col_submission_file
+        WHERE submission_id = #{submissionId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteBySubmissionId">
+        DELETE FROM col_submission_file
+        WHERE submission_id = #{submissionId}
+    </delete>
+</mapper>

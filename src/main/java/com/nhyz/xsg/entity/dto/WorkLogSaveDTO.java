@@ -1,13 +1,12 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
 import java.time.LocalDate;
 
-/**
- * 工作日志填写请求参数
- */
+/** 工作日志填写请求参数 */
 @Data
 public class WorkLogSaveDTO {
 

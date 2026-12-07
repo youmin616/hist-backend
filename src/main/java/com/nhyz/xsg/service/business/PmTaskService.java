@@ -7,16 +7,14 @@ import com.nhyz.xsg.entity.vo.TaskWarningsVO;
 
 import java.util.List;
 
-/**
- * 项目任务督办服务接口: 任务 CRUD、进度跟踪与逾期预警
- */
+/** 项目任务督办服务接口: 任务 CRUD、进度跟踪与逾期预警 */
 public interface PmTaskService extends IService<PmTask> {
 
     /**
      * 任务列表(可按状态/负责人过滤, 含负责人昵称)
      *
-     * @param projectId  项目ID
-     * @param status     状态过滤(可空)
+     * @param projectId 项目ID
+     * @param status 状态过滤(可空)
      * @param assigneeId 负责人ID过滤(可空)
      * @return 任务 VO 列表
      */
@@ -28,18 +26,19 @@ public interface PmTaskService extends IService<PmTask> {
     /**
      * 跨项目任务汇总(项目任务中心)
      *
-     * @param projectId      项目过滤(可空)
-     * @param status         状态过滤(可空)
+     * @param projectId 项目过滤(可空)
+     * @param status 状态过滤(可空)
      * @param onlyUnfinished true 时排除 DONE
      * @return 含项目名称的任务列表(按截止日期升序)
      */
-    List<TaskVO> listAllProjects(Long projectId, String status, boolean onlyUnfinished, boolean onlyMine);
+    List<TaskVO> listAllProjects(
+            Long projectId, String status, boolean onlyUnfinished, boolean onlyMine);
 
     /**
      * 完成清单项（自动按权重重算任务进度）
      *
      * @param taskId 任务ID
-     * @param index  清单项索引
+     * @param index 清单项索引
      */
     void completeItem(Long taskId, Integer index, Boolean done);
 
@@ -83,7 +82,7 @@ public interface PmTaskService extends IService<PmTask> {
     /**
      * 更新进度(100自动DONE, >0自动IN_PROGRESS)
      *
-     * @param id       任务ID
+     * @param id 任务ID
      * @param progress 进度 0-100
      * @throws BizException 进度越界或任务不存在时抛出
      */

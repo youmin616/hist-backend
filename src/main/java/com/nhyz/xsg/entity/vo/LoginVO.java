@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 登录返回视图
- */
+/** 登录返回视图 */
 @Data
 public class LoginVO {
 

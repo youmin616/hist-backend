@@ -1,18 +1,18 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.ColCampaign;
-import com.nhyz.xsg.entity.po.ColSubmission;
+import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.entity.vo.CampaignVO;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.ColCampaignMapper;
 import com.nhyz.xsg.mapper.ColSubmissionMapper;
-import com.nhyz.xsg.service.entity.ColCampaignService;
-import com.nhyz.xsg.entity.vo.CampaignVO;
-import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.mapper.SysFileMapper;
+import com.nhyz.xsg.service.entity.ColCampaignService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -22,10 +22,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 征集活动实现: 活动 CRUD 与状态流转(DRAFT/PUBLISHED/OFFLINE);
- * 列表查询回填封面 URL 与投稿数; 已有投稿的活动禁止删除。
- */
+/** 征集活动实现: 活动 CRUD 与状态流转(DRAFT/PUBLISHED/OFFLINE); 列表查询回填封面 URL 与投稿数; 已有投稿的活动禁止删除。 */
 @Service
 @RequiredArgsConstructor
 public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCampaign>
@@ -36,18 +33,16 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public Page<CampaignVO> pageQuery(long current, long size, String title, String status) {
-        Page<ColCampaign> page = page(new Page<>(current, size), new LambdaQueryWrapper<ColCampaign>()
-                .like(StringUtils.hasText(title), ColCampaign::getTitle, title)
-                .eq(StringUtils.hasText(status), ColCampaign::getStatus, status)
-                .orderByDesc(ColCampaign::getId));
+        Page<ColCampaign> page =
+                baseMapper.selectPageByCondition(new Page<>(current, size), title, status);
         return toVOPage(page);
     }
 
     @Override
     public Page<CampaignVO> publicPageQuery(long current, long size) {
-        Page<ColCampaign> page = page(new Page<>(current, size), new LambdaQueryWrapper<ColCampaign>()
-                .eq(ColCampaign::getStatus, ColCampaign.STATUS_PUBLISHED)
-                .orderByDesc(ColCampaign::getId));
+        Page<ColCampaign> page =
+                baseMapper.selectPageByCondition(
+                        new Page<>(current, size), null, ColCampaign.STATUS_PUBLISHED);
         return toVOPage(page);
     }
 
@@ -94,7 +89,10 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
     @Override
     public void updateStatus(Long id, String status) {
         requireExternalAudit();
-        if (!List.of(ColCampaign.STATUS_DRAFT, ColCampaign.STATUS_PUBLISHED, ColCampaign.STATUS_OFFLINE)
+        if (!List.of(
+                        ColCampaign.STATUS_DRAFT,
+                        ColCampaign.STATUS_PUBLISHED,
+                        ColCampaign.STATUS_OFFLINE)
                 .contains(status)) {
             throw new BizException("非法状态: " + status);
         }
@@ -114,8 +112,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
             throw new BizException("征集活动不存在");
         }
         // 已有投稿的活动禁止删除, 避免投稿数据成孤儿
-        Long count = submissionMapper.selectCount(
-                new LambdaQueryWrapper<ColSubmission>().eq(ColSubmission::getCampaignId, id));
+        Long count = submissionMapper.countByCampaignId(id);
         if (count != null && count > 0) {
             throw new BizException("该活动已有投稿, 禁止删除");
         }
@@ -132,31 +129,44 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
     private Page<CampaignVO> toVOPage(Page<ColCampaign> page) {
         List<ColCampaign> records = page.getRecords();
         // 封面文件
-        List<Long> coverIds = records.stream().map(ColCampaign::getCoverFileId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, SysFile> coverMap = coverIds.isEmpty() ? Map.of()
-                : sysFileMapper.selectBatchIds(coverIds).stream()
-                        .collect(Collectors.toMap(SysFile::getId, Function.identity()));
+        List<Long> coverIds =
+                records.stream()
+                        .map(ColCampaign::getCoverFileId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysFile> coverMap =
+                coverIds.isEmpty()
+                        ? Map.of()
+                        : sysFileMapper.selectBatchIds(coverIds).stream()
+                                .collect(Collectors.toMap(SysFile::getId, Function.identity()));
         // 投稿数
         List<Long> campaignIds = records.stream().map(ColCampaign::getId).toList();
-        Map<Long, Long> countMap = campaignIds.isEmpty() ? Map.of()
-                : submissionMapper.selectMaps(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<ColSubmission>()
-                        .select("campaign_id AS campaignId", "COUNT(*) AS cnt")
-                        .in("campaign_id", campaignIds)
-                        .groupBy("campaign_id"))
-                        .stream().collect(Collectors.toMap(
-                                m -> ((Number) m.get("campaignId")).longValue(),
-                                m -> ((Number) m.get("cnt")).longValue()));
+        Map<Long, Long> countMap =
+                campaignIds.isEmpty()
+                        ? Map.of()
+                        : submissionMapper.selectSubmissionCountsByCampaignIds(campaignIds).stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                m -> ((Number) m.get("campaignId")).longValue(),
+                                                m -> ((Number) m.get("cnt")).longValue()));
 
         Page<CampaignVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(records.stream().map(c -> {
-            CampaignVO vo = new CampaignVO();
-            BeanUtils.copyProperties(c, vo);
-            SysFile cover = c.getCoverFileId() == null ? null : coverMap.get(c.getCoverFileId());
-            vo.setCoverUrl(cover != null ? cover.getFileUrl() : null);
-            vo.setSubmissionCount(countMap.getOrDefault(c.getId(), 0L));
-            return vo;
-        }).toList());
+        voPage.setRecords(
+                records.stream()
+                        .map(
+                                c -> {
+                                    CampaignVO vo = new CampaignVO();
+                                    BeanUtils.copyProperties(c, vo);
+                                    SysFile cover =
+                                            c.getCoverFileId() == null
+                                                    ? null
+                                                    : coverMap.get(c.getCoverFileId());
+                                    vo.setCoverUrl(cover != null ? cover.getFileUrl() : null);
+                                    vo.setSubmissionCount(countMap.getOrDefault(c.getId(), 0L));
+                                    return vo;
+                                })
+                        .toList());
         return voPage;
     }
 }

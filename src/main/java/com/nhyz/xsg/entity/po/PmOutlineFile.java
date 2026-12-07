@@ -3,13 +3,12 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 纲要附件(方案文件/效果图/说明文档/施工图)
- */
+/** 纲要附件(方案文件/效果图/说明文档/施工图) */
 @Data
 @TableName("pm_outline_file")
 public class PmOutlineFile {

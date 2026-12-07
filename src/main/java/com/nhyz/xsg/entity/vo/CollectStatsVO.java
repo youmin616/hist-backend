@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 收资缺项统计视图(按板块聚合)
- */
+/** 收资缺项统计视图(按板块聚合) */
 @Data
 public class CollectStatsVO {
 

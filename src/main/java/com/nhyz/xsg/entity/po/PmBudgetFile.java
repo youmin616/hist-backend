@@ -3,11 +3,10 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
-/**
- * 预算归档文件
- */
+/** 预算归档文件 */
 @Data
 @TableName("pm_budget_file")
 public class PmBudgetFile {

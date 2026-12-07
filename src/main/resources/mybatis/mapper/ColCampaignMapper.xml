@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.ColCampaignMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.ColCampaign">
+        SELECT *
+        FROM col_campaign
+        WHERE deleted = 0
+        <if test="title != null and title.trim() != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="status != null and status.trim() != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+    </select>
+</mapper>

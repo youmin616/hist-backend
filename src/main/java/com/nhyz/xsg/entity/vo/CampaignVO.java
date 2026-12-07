@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 征集活动列表项视图(含封面URL与投稿数)
- */
+/** 征集活动列表项视图(含封面URL与投稿数) */
 @Data
 public class CampaignVO {
 

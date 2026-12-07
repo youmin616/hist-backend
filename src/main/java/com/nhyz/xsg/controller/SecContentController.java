@@ -11,12 +11,15 @@ import com.nhyz.xsg.entity.dto.ContentUpdateDTO;
 import com.nhyz.xsg.entity.dto.RestoreDTO;
 import com.nhyz.xsg.entity.dto.TopDTO;
 import com.nhyz.xsg.entity.po.SecContentVersion;
-import com.nhyz.xsg.service.business.SecContentService;
 import com.nhyz.xsg.entity.vo.ContentDetailVO;
 import com.nhyz.xsg.entity.vo.ContentVO;
 import com.nhyz.xsg.entity.vo.ContentVersionVO;
+import com.nhyz.xsg.service.business.SecContentService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,9 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 板块内容管理(三级审核 + 版本回溯)
- */
+/** 板块内容管理(三级审核 + 版本回溯) */
 @RestController
 @RequestMapping("/sec/content")
 @RequiredArgsConstructor
@@ -44,13 +45,15 @@ public class SecContentController {
      * 参数：current/size 分页；sectionId 板块；status 审核状态；contentType 内容类型；title 标题模糊。
      */
     @GetMapping("/page")
-    public R<PageResult<ContentVO>> page(@RequestParam(defaultValue = "1") long current,
-                                         @RequestParam(defaultValue = "10") long size,
-                                         @RequestParam(required = false) Long sectionId,
-                                         @RequestParam(required = false) String status,
-                                         @RequestParam(required = false) String contentType,
-                                         @RequestParam(required = false) String title) {
-        Page<ContentVO> page = contentService.pageQuery(current, size, sectionId, status, contentType, title);
+    public R<PageResult<ContentVO>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String contentType,
+            @RequestParam(required = false) String title) {
+        Page<ContentVO> page =
+                contentService.pageQuery(current, size, sectionId, status, contentType, title);
         return R.ok(PageResult.of(page));
     }
 
@@ -148,9 +151,7 @@ public class SecContentController {
         return R.ok();
     }
 
-    /**
-     * 删除内容（DELETE /sec/content/{id}，需登录）
-     */
+    /** 删除内容（DELETE /sec/content/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除内容", module = "内容管理")
     public R<Void> delete(@PathVariable Long id) {
@@ -167,9 +168,7 @@ public class SecContentController {
         return R.ok(contentService.versions(id));
     }
 
-    /**
-     * 查询版本快照详情（GET /sec/content/version/{versionId}，需登录）
-     */
+    /** 查询版本快照详情（GET /sec/content/version/{versionId}，需登录） */
     @GetMapping("/version/{versionId}")
     public R<SecContentVersion> versionDetail(@PathVariable Long versionId) {
         return R.ok(contentService.versionDetail(versionId));

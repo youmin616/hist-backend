@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmOutlineDocMapper">
+
+    <select id="selectVersions" resultType="com.nhyz.xsg.entity.po.PmOutlineDoc">
+        SELECT *
+        FROM pm_outline_doc
+        WHERE project_id = #{projectId}
+          AND doc_type = #{docType}
+        ORDER BY version_no DESC
+    </select>
+
+    <select id="selectLatestVersion" resultType="com.nhyz.xsg.entity.po.PmOutlineDoc">
+        SELECT *
+        FROM pm_outline_doc
+        WHERE project_id = #{projectId}
+          AND doc_type = #{docType}
+        ORDER BY version_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectReviewingByProjectId" resultType="com.nhyz.xsg.entity.po.PmOutlineDoc">
+        SELECT *
+        FROM pm_outline_doc
+        WHERE project_id = #{projectId}
+          AND status = 'REVIEWING'
+    </select>
+
+    <select id="countByProjectId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_outline_doc
+        WHERE project_id = #{projectId}
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmOutlineDoc">
+        SELECT *
+        FROM pm_outline_doc
+        WHERE project_id = #{projectId}
+        ORDER BY doc_type ASC, version_no DESC
+    </select>
+</mapper>

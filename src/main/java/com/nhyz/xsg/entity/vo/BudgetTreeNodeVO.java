@@ -6,9 +6,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 预算科目树节点视图
- */
+/** 预算科目树节点视图 */
 @Data
 public class BudgetTreeNodeVO {
 

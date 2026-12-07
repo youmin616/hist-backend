@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 纲要评审意见视图(含评审人姓名)
- */
+/** 纲要评审意见视图(含评审人姓名) */
 @Data
 public class OutlineReviewVO {
 

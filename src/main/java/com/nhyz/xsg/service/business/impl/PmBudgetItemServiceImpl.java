@@ -1,20 +1,20 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
-import com.nhyz.xsg.entity.po.PmBudgetFile;
 import com.nhyz.xsg.entity.po.PmBudgetItem;
 import com.nhyz.xsg.entity.po.PmProject;
 import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.entity.vo.BudgetItemReviewVO;
+import com.nhyz.xsg.entity.vo.BudgetStatsVO;
+import com.nhyz.xsg.entity.vo.BudgetTreeNodeVO;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.PmBudgetFileMapper;
 import com.nhyz.xsg.mapper.PmBudgetItemMapper;
 import com.nhyz.xsg.mapper.PmProjectMapper;
 import com.nhyz.xsg.service.business.PmBudgetItemService;
-import com.nhyz.xsg.entity.vo.BudgetStatsVO;
-import com.nhyz.xsg.entity.vo.BudgetTreeNodeVO;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -30,8 +30,8 @@ import java.util.stream.Collectors;
 
 /**
  * 项目预算科目服务实现。
- * <p>科目按 parentId 组成三级树（一级分项、二级分项、明细科目）；删除前校验子科目与关联预算文件；
- * 费用登记直接累加 usedAmount 并允许超支，超支科目在统计结果中单独列出。</p>
+ *
+ * <p>科目按 parentId 组成三级树（一级分项、二级分项、明细科目）；删除前校验子科目与关联预算文件； 费用登记直接累加 usedAmount 并允许超支，超支科目在统计结果中单独列出。
  */
 @Service
 @RequiredArgsConstructor
@@ -53,22 +53,25 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
     @Override
     public List<BudgetTreeNodeVO> tree(Long projectId) {
         accessService.requireMember(projectId);
-        List<PmBudgetItem> items = list(new LambdaQueryWrapper<PmBudgetItem>()
-                .eq(PmBudgetItem::getProjectId, projectId)
-                .orderByAsc(PmBudgetItem::getSort)
-                .orderByAsc(PmBudgetItem::getId));
-        List<BudgetTreeNodeVO> nodes = items.stream().map(item -> {
-            BudgetTreeNodeVO node = new BudgetTreeNodeVO();
-            BeanUtils.copyProperties(item, node);
-            return node;
-        }).toList();
+        List<PmBudgetItem> items = baseMapper.selectTreeByProjectId(projectId);
+        List<BudgetTreeNodeVO> nodes =
+                items.stream()
+                        .map(
+                                item -> {
+                                    BudgetTreeNodeVO node = new BudgetTreeNodeVO();
+                                    BeanUtils.copyProperties(item, node);
+                                    return node;
+                                })
+                        .toList();
         List<BudgetTreeNodeVO> roots = new ArrayList<>();
         for (BudgetTreeNodeVO node : nodes) {
             if (node.getParentId() == null) {
                 roots.add(node);
             } else {
                 // 按父节点挂载三级科目；父节点找不到（脏数据）时提升为根节点兜底。
-                nodes.stream().filter(p -> p.getId().equals(node.getParentId())).findFirst()
+                nodes.stream()
+                        .filter(p -> p.getId().equals(node.getParentId()))
+                        .findFirst()
                         .ifPresentOrElse(p -> p.getChildren().add(node), () -> roots.add(node));
             }
         }
@@ -155,10 +158,14 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
 
     /** 备用金额可直接在科目中录入，但不能为负或挤占已使用金额。 */
     private void validateAmounts(PmBudgetItem item, PmBudgetItem exist) {
-        BigDecimal amount = item.getAmount() != null ? item.getAmount()
-                : exist == null ? BigDecimal.ZERO : valueOrZero(exist.getAmount());
-        BigDecimal reserved = item.getReservedAmount() != null ? item.getReservedAmount()
-                : exist == null ? BigDecimal.ZERO : valueOrZero(exist.getReservedAmount());
+        BigDecimal amount =
+                item.getAmount() != null
+                        ? item.getAmount()
+                        : exist == null ? BigDecimal.ZERO : valueOrZero(exist.getAmount());
+        BigDecimal reserved =
+                item.getReservedAmount() != null
+                        ? item.getReservedAmount()
+                        : exist == null ? BigDecimal.ZERO : valueOrZero(exist.getReservedAmount());
         BigDecimal used = exist == null ? BigDecimal.ZERO : valueOrZero(exist.getUsedAmount());
         if (amount.compareTo(BigDecimal.ZERO) < 0) {
             throw new BizException("预算金额不能小于0");
@@ -181,12 +188,11 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
         if (List.of("PENDING", "APPROVED").contains(item.getReviewStatus())) {
             throw new BizException("审核中或已通过的科目不能删除");
         }
-        Long children = count(new LambdaQueryWrapper<PmBudgetItem>().eq(PmBudgetItem::getParentId, id));
+        Long children = baseMapper.countByParentId(id);
         if (children != null && children > 0) {
             throw new BizException("存在子科目, 禁止删除");
         }
-        Long files = budgetFileMapper.selectCount(
-                new LambdaQueryWrapper<PmBudgetFile>().eq(PmBudgetFile::getItemId, id));
+        Long files = budgetFileMapper.countByItemId(id);
         if (files != null && files > 0) {
             throw new BizException("存在关联预算文件, 禁止删除");
         }
@@ -257,25 +263,43 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
         if (project == null) {
             throw new BizException("项目不存在");
         }
-        List<PmBudgetItem> items = list(new LambdaQueryWrapper<PmBudgetItem>()
-                .eq(PmBudgetItem::getProjectId, projectId)
-                .eq(PmBudgetItem::getReviewStatus, "PENDING")
-                .orderByAsc(PmBudgetItem::getSubmitTime));
-        List<Long> userIds = items.stream()
-                .flatMap(i -> java.util.stream.Stream.of(i.getSubmitterId(), i.getReviewerId()))
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> users = userIds.isEmpty() ? Map.of() : sysUserMapper.selectBatchIds(userIds)
-                .stream().collect(Collectors.toMap(SysUser::getId, java.util.function.Function.identity()));
-        return items.stream().map(item -> {
-            BudgetItemReviewVO vo = new BudgetItemReviewVO();
-            BeanUtils.copyProperties(item, vo);
-            vo.setProjectName(project.getName());
-            SysUser submitter = item.getSubmitterId() == null ? null : users.get(item.getSubmitterId());
-            SysUser reviewer = item.getReviewerId() == null ? null : users.get(item.getReviewerId());
-            vo.setSubmitterName(submitter == null ? null : submitter.getNickname());
-            vo.setReviewerName(reviewer == null ? null : reviewer.getNickname());
-            return vo;
-        }).toList();
+        List<PmBudgetItem> items = baseMapper.selectPendingByProjectId(projectId);
+        List<Long> userIds =
+                items.stream()
+                        .flatMap(
+                                i ->
+                                        java.util.stream.Stream.of(
+                                                i.getSubmitterId(), i.getReviewerId()))
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> users =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(userIds).stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                SysUser::getId,
+                                                java.util.function.Function.identity()));
+        return items.stream()
+                .map(
+                        item -> {
+                            BudgetItemReviewVO vo = new BudgetItemReviewVO();
+                            BeanUtils.copyProperties(item, vo);
+                            vo.setProjectName(project.getName());
+                            SysUser submitter =
+                                    item.getSubmitterId() == null
+                                            ? null
+                                            : users.get(item.getSubmitterId());
+                            SysUser reviewer =
+                                    item.getReviewerId() == null
+                                            ? null
+                                            : users.get(item.getReviewerId());
+                            vo.setSubmitterName(submitter == null ? null : submitter.getNickname());
+                            vo.setReviewerName(reviewer == null ? null : reviewer.getNickname());
+                            return vo;
+                        })
+                .toList();
     }
 
     @Override
@@ -342,23 +366,31 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
         accessService.requireMember(projectId);
         BudgetStatsVO vo = new BudgetStatsVO();
         PmProject project = projectMapper.selectById(projectId);
-        BigDecimal budgetTotal = project != null && project.getBudgetTotal() != null
-                ? project.getBudgetTotal() : BigDecimal.ZERO;
+        BigDecimal budgetTotal =
+                project != null && project.getBudgetTotal() != null
+                        ? project.getBudgetTotal()
+                        : BigDecimal.ZERO;
 
-        List<PmBudgetItem> items = list(new LambdaQueryWrapper<PmBudgetItem>()
-                .eq(PmBudgetItem::getProjectId, projectId));
+        List<PmBudgetItem> items = baseMapper.selectByProjectId(projectId);
 
         // 科目预算合计只取一级科目(parentId 为空), 子科目金额视为父科目的细分, 避免重复计数
-        BigDecimal totalAmount = items.stream()
-                .filter(i -> i.getParentId() == null)
-                .map(i -> i.getAmount() == null ? BigDecimal.ZERO : i.getAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal usedTotal = items.stream()
-                .map(i -> i.getUsedAmount() == null ? BigDecimal.ZERO : i.getUsedAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal reservedTotal = items.stream()
-                .map(i -> i.getReservedAmount() == null ? BigDecimal.ZERO : i.getReservedAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalAmount =
+                items.stream()
+                        .filter(i -> i.getParentId() == null)
+                        .map(i -> i.getAmount() == null ? BigDecimal.ZERO : i.getAmount())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal usedTotal =
+                items.stream()
+                        .map(i -> i.getUsedAmount() == null ? BigDecimal.ZERO : i.getUsedAmount())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal reservedTotal =
+                items.stream()
+                        .map(
+                                i ->
+                                        i.getReservedAmount() == null
+                                                ? BigDecimal.ZERO
+                                                : i.getReservedAmount())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         vo.setBudgetTotal(budgetTotal);
         vo.setTotalAmount(totalAmount);
@@ -367,26 +399,38 @@ public class PmBudgetItemServiceImpl extends ServiceImpl<PmBudgetItemMapper, PmB
         vo.setRemaining(budgetTotal.subtract(usedTotal));
         vo.setAvailableTotal(budgetTotal.subtract(usedTotal).subtract(reservedTotal));
         // 使用百分比: 总预算为 0 时直接给 0, 避免除零; 四舍五入取整
-        vo.setUsedPercent(budgetTotal.compareTo(BigDecimal.ZERO) == 0 ? 0
-                : usedTotal.multiply(BigDecimal.valueOf(100))
-                        .divide(budgetTotal, 0, RoundingMode.HALF_UP).intValue());
+        vo.setUsedPercent(
+                budgetTotal.compareTo(BigDecimal.ZERO) == 0
+                        ? 0
+                        : usedTotal
+                                .multiply(BigDecimal.valueOf(100))
+                                .divide(budgetTotal, 0, RoundingMode.HALF_UP)
+                                .intValue());
 
         // 超支科目清单(已用 > 预算), 用于预警展示
-        List<BudgetStatsVO.OverBudgetItem> overItems = items.stream()
-                .filter(i -> {
-                    BigDecimal amount = i.getAmount() == null ? BigDecimal.ZERO : i.getAmount();
-                    BigDecimal used = i.getUsedAmount() == null ? BigDecimal.ZERO : i.getUsedAmount();
-                    return used.compareTo(amount) > 0;
-                })
-                .map(i -> {
-                    BudgetStatsVO.OverBudgetItem o = new BudgetStatsVO.OverBudgetItem();
-                    o.setId(i.getId());
-                    o.setItemName(i.getItemName());
-                    o.setAmount(i.getAmount());
-                    o.setUsedAmount(i.getUsedAmount());
-                    return o;
-                })
-                .toList();
+        List<BudgetStatsVO.OverBudgetItem> overItems =
+                items.stream()
+                        .filter(
+                                i -> {
+                                    BigDecimal amount =
+                                            i.getAmount() == null ? BigDecimal.ZERO : i.getAmount();
+                                    BigDecimal used =
+                                            i.getUsedAmount() == null
+                                                    ? BigDecimal.ZERO
+                                                    : i.getUsedAmount();
+                                    return used.compareTo(amount) > 0;
+                                })
+                        .map(
+                                i -> {
+                                    BudgetStatsVO.OverBudgetItem o =
+                                            new BudgetStatsVO.OverBudgetItem();
+                                    o.setId(i.getId());
+                                    o.setItemName(i.getItemName());
+                                    o.setAmount(i.getAmount());
+                                    o.setUsedAmount(i.getUsedAmount());
+                                    return o;
+                                })
+                        .toList();
         vo.setOverBudgetItems(overItems);
         return vo;
     }

@@ -1,24 +1,24 @@
 package com.nhyz.xsg.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.entity.dto.RegisterDTO;
 import com.nhyz.xsg.entity.dto.SubmissionSaveDTO;
 import com.nhyz.xsg.entity.po.ColCampaign;
-import com.nhyz.xsg.entity.po.SysUser;
-import com.nhyz.xsg.entity.po.SysRole;
-import com.nhyz.xsg.entity.po.SysUserRole;
-import com.nhyz.xsg.service.entity.ColCampaignService;
-import com.nhyz.xsg.service.business.ColSubmissionService;
+import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.entity.vo.CampaignVO;
 import com.nhyz.xsg.entity.vo.DonorVO;
 import com.nhyz.xsg.entity.vo.PublicSubmissionVO;
-import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.service.business.ColSubmissionService;
+import com.nhyz.xsg.service.entity.ColCampaignService;
 import com.nhyz.xsg.service.entity.SysFileService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,25 +33,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 公开接口(无需登录, /open/**)
- */
+/** 公开接口(无需登录, /open/**) */
 @RestController
 @RequestMapping("/open")
 @RequiredArgsConstructor
 public class OpenController {
 
     /** 公开上传允许的文件后缀 */
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "jpg", "jpeg", "png", "gif", "mp4", "pdf", "doc", "docx");
+    private static final Set<String> ALLOWED_EXTENSIONS =
+            Set.of("jpg", "jpeg", "png", "gif", "mp4", "pdf", "doc", "docx");
 
     private final SysFileService fileService;
     private final ColCampaignService campaignService;
     private final ColSubmissionService submissionService;
     private final com.nhyz.xsg.service.entity.SysUserService userService;
-    private final com.nhyz.xsg.mapper.SysRoleMapper roleMapper;
-    private final com.nhyz.xsg.mapper.SysUserRoleMapper userRoleMapper;
-    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     /**
      * 公开文件上传（POST /open/upload，免登录）<br>
@@ -59,8 +54,9 @@ public class OpenController {
      * 参数 file：上传文件；bizType：业务类型（归档目录用，可选）；返回 fileId 与访问 url。
      */
     @PostMapping("/upload")
-    public R<Map<String, Object>> upload(@RequestParam("file") MultipartFile file,
-                                         @RequestParam(required = false) String bizType) {
+    public R<Map<String, Object>> upload(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false) String bizType) {
         if (file == null || file.isEmpty()) {
             throw new BizException("上传文件不能为空");
         }
@@ -85,15 +81,14 @@ public class OpenController {
      * 只返回进行中的征集活动，供前台展示。
      */
     @GetMapping("/campaign/page")
-    public R<PageResult<CampaignVO>> campaignPage(@RequestParam(defaultValue = "1") long current,
-                                                  @RequestParam(defaultValue = "10") long size) {
+    public R<PageResult<CampaignVO>> campaignPage(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size) {
         Page<CampaignVO> page = campaignService.publicPageQuery(current, size);
         return R.ok(PageResult.of(page));
     }
 
-    /**
-     * 公开征集活动详情（GET /open/campaign/{id}，免登录）
-     */
+    /** 公开征集活动详情（GET /open/campaign/{id}，免登录） */
     @GetMapping("/campaign/{id}")
     public R<ColCampaign> campaignDetail(@PathVariable Long id) {
         return R.ok(campaignService.publicDetail(id));
@@ -118,7 +113,8 @@ public class OpenController {
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) Long campaignId) {
-        Page<PublicSubmissionVO> page = submissionService.publicPageQuery(current, size, campaignId);
+        Page<PublicSubmissionVO> page =
+                submissionService.publicPageQuery(current, size, campaignId);
         return R.ok(PageResult.of(page));
     }
 
@@ -131,38 +127,8 @@ public class OpenController {
      * 注册成功后默认分配只读观察员(VIEWER)角色，可由管理员/内部审核员/全板块编辑员调整角色。
      */
     @PostMapping("/register")
-    public R<String> register(@RequestBody Map<String, String> body) {
-        String username = body.get("username");
-        String password = body.get("password");
-        String nickname = body.getOrDefault("nickname", username);
-        if (username == null || username.isBlank() || password == null || password.isBlank()) {
-            throw new BizException("用户名和密码不能为空");
-        }
-        if (!username.matches("[a-zA-Z0-9_]{3,20}")) {
-            throw new BizException("用户名需为 3-20 位字母/数字/下划线");
-        }
-        if (password.length() < 6) {
-            throw new BizException("密码至少 6 位");
-        }
-        Long count = userService.count(new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getUsername, username));
-        if (count > 0) {
-            throw new BizException("用户名已存在");
-        }
-        SysUser user = new SysUser();
-        user.setUsername(username);
-        user.setPassword(passwordEncoder.encode(password));
-        user.setNickname(nickname);
-        user.setStatus(1);
-        userService.save(user);
-        // 默认只读观察员角色
-        SysRole viewer = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, "VIEWER"));
-        if (viewer != null) {
-            SysUserRole ur = new SysUserRole();
-            ur.setUserId(user.getId());
-            ur.setRoleId(viewer.getId());
-            userRoleMapper.insert(ur);
-        }
+    public R<String> register(@Valid @RequestBody RegisterDTO dto) {
+        userService.register(dto);
         return R.ok("注册成功，默认角色为只读观察员，请等待管理员分配权限");
     }
 

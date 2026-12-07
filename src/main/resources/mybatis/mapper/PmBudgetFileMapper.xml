@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmBudgetFileMapper">
+
+    <select id="selectByProjectAndItem" resultType="com.nhyz.xsg.entity.po.PmBudgetFile">
+        SELECT *
+        FROM pm_budget_file
+        <where>
+            project_id = #{projectId}
+            <if test="itemId != null">
+                AND item_id = #{itemId}
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="countByItemId" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_budget_file
+        WHERE item_id = #{itemId}
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmBudgetFile">
+        SELECT *
+        FROM pm_budget_file
+        WHERE project_id = #{projectId}
+    </select>
+</mapper>

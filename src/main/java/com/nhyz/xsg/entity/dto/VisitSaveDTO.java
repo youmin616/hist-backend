@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.dto;
 
 import lombok.Data;
 
-/**
- * 访问上报请求参数
- */
+/** 访问上报请求参数 */
 @Data
 public class VisitSaveDTO {
 

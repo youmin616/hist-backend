@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * 状态流转请求参数
- */
+/** 状态流转请求参数 */
 @Data
 public class StatusDTO {
 

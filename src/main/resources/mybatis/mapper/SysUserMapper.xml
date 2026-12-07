@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SysUserMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.SysUser">
+        SELECT *
+        FROM sys_user
+        WHERE deleted = 0
+        <if test="username != null and username.trim() != ''">
+            AND username LIKE CONCAT('%', #{username}, '%')
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY id ASC
+    </select>
+
+    <select id="countByUsername" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM sys_user
+        WHERE deleted = 0 AND username = #{username}
+    </select>
+
+    <select id="countByUsernameExcludeId" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM sys_user
+        WHERE deleted = 0 AND username = #{username} AND id != #{excludeId}
+    </select>
+
+    <select id="selectByUsername" resultType="com.nhyz.xsg.entity.po.SysUser">
+        SELECT *
+        FROM sys_user
+        WHERE deleted = 0 AND username = #{username}
+    </select>
+</mapper>

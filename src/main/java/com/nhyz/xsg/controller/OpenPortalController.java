@@ -3,13 +3,16 @@ package com.nhyz.xsg.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
+import com.nhyz.xsg.entity.dto.VisitSaveDTO;
 import com.nhyz.xsg.entity.po.PortalPage;
 import com.nhyz.xsg.entity.vo.LibMaterialVO;
-import com.nhyz.xsg.entity.dto.VisitSaveDTO;
-import com.nhyz.xsg.service.business.PortalSettingService;
 import com.nhyz.xsg.entity.vo.PortalOverviewVO;
+import com.nhyz.xsg.service.business.PortalSettingService;
+
 import jakarta.servlet.http.HttpServletRequest;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,9 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/**
- * 门户公开接口(无需登录, /open/**)
- */
+/** 门户公开接口(无需登录, /open/**) */
 @RestController
 @RequestMapping("/open")
 @RequiredArgsConstructor
@@ -54,11 +55,13 @@ public class OpenPortalController {
      * 参数：current/size 分页；category 资料分类、title 标题模糊可选过滤。
      */
     @GetMapping("/material/page")
-    public R<PageResult<LibMaterialVO>> materialPage(@RequestParam(defaultValue = "1") long current,
-                                                     @RequestParam(defaultValue = "10") long size,
-                                                     @RequestParam(required = false) String category,
-                                                     @RequestParam(required = false) String title) {
-        Page<LibMaterialVO> page = settingService.publicMaterialPage(current, size, category, title);
+    public R<PageResult<LibMaterialVO>> materialPage(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String title) {
+        Page<LibMaterialVO> page =
+                settingService.publicMaterialPage(current, size, category, title);
         return R.ok(PageResult.of(page));
     }
 
@@ -86,8 +89,11 @@ public class OpenPortalController {
 
     @PostMapping("/visit")
     public R<Void> visit(@RequestBody VisitSaveDTO dto, HttpServletRequest request) {
-        settingService.recordVisit(dto.getPage(), dto.getSectionCode(),
-                getClientIp(request), request.getHeader("User-Agent"));
+        settingService.recordVisit(
+                dto.getPage(),
+                dto.getSectionCode(),
+                getClientIp(request),
+                request.getHeader("User-Agent"));
         return R.ok();
     }
 

@@ -4,14 +4,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.nhyz.xsg.entity.po.PmRequirement;
 
-/**
- * 意向需求存档服务接口
- */
+/** 意向需求存档服务接口 */
 public interface PmRequirementService extends IService<PmRequirement> {
 
-    /**
-     * 分页查询(项目ID必填且仅限项目成员, 可按状态过滤)
-     */
+    /** 分页查询(项目ID必填且仅限项目成员, 可按状态过滤) */
     Page<PmRequirement> pageQuery(long current, long size, Long projectId, String status);
 
     /**
@@ -28,8 +24,6 @@ public interface PmRequirementService extends IService<PmRequirement> {
      */
     void updateRequirement(PmRequirement requirement);
 
-    /**
-     * 删除意向需求(逻辑删除)
-     */
+    /** 删除意向需求(逻辑删除) */
     void deleteRequirement(Long id);
 }

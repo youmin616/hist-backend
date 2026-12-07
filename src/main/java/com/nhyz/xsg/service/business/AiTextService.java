@@ -2,9 +2,7 @@ package com.nhyz.xsg.service.business;
 
 import java.util.Map;
 
-/**
- * AI 文本辅助生成服务接口: 生成资料简介与摘要
- */
+/** AI 文本辅助生成服务接口: 生成资料简介与摘要 */
 public interface AiTextService {
 
     /**

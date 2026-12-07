@@ -1,12 +1,12 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nhyz.xsg.entity.po.SysOperationLog;
 import com.nhyz.xsg.entity.vo.LogIntegrityVO;
 import com.nhyz.xsg.mapper.SysOperationLogMapper;
 import com.nhyz.xsg.service.entity.SysOperationLogService;
+
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -19,29 +19,21 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * 操作日志查询与哈希链实现。写入和校验在同一服务实例内串行执行。
- */
+/** 操作日志查询与哈希链实现。写入和校验在同一服务实例内串行执行。 */
 @Service
 public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMapper, SysOperationLog>
         implements SysOperationLogService {
 
     @Override
-    public Page<SysOperationLog> pageQuery(long current, long size, String username, String module) {
-        return page(new Page<>(current, size), new LambdaQueryWrapper<SysOperationLog>()
-                .like(StringUtils.hasText(username), SysOperationLog::getUsername, username)
-                .eq(StringUtils.hasText(module), SysOperationLog::getModule, module)
-                .orderByDesc(SysOperationLog::getId));
+    public Page<SysOperationLog> pageQuery(
+            long current, long size, String username, String module) {
+        return baseMapper.selectPageByCondition(new Page<>(current, size), username, module);
     }
 
     @Override
     public synchronized boolean saveWithHash(SysOperationLog operationLog) {
         // 历史空哈希日志不作为前驱；第一条新链日志的 prevHash 保持为空。
-        SysOperationLog previous = getOne(new LambdaQueryWrapper<SysOperationLog>()
-                .isNotNull(SysOperationLog::getLogHash)
-                .ne(SysOperationLog::getLogHash, "")
-                .orderByDesc(SysOperationLog::getId)
-                .last("LIMIT 1"), false);
+        SysOperationLog previous = baseMapper.selectLatestHashed();
         operationLog.setPrevHash(previous == null ? null : previous.getLogHash());
         // 数据库字段为 DATETIME(秒精度)，写入前截断，避免保存前后纳秒不同导致误报。
         operationLog.setCreateTime(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
@@ -51,8 +43,7 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
 
     @Override
     public synchronized LogIntegrityVO verifyChain() {
-        List<SysOperationLog> logs = list(new LambdaQueryWrapper<SysOperationLog>()
-                .orderByAsc(SysOperationLog::getId));
+        List<SysOperationLog> logs = baseMapper.selectAllOrderById();
         long valid = 0;
         long legacyCount = 0;
         String previousHash = null;
@@ -63,13 +54,22 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
                 legacyCount++;
                 continue;
             }
-            if (!Objects.equals(normalizeHash(operationLog.getPrevHash()), normalizeHash(previousHash))) {
-                return result(logs.size(), valid, legacyCount, operationLog.getId(),
+            if (!Objects.equals(
+                    normalizeHash(operationLog.getPrevHash()), normalizeHash(previousHash))) {
+                return result(
+                        logs.size(),
+                        valid,
+                        legacyCount,
+                        operationLog.getId(),
                         "前序哈希与上一条有效链内日志不一致，可能存在日志删除、换序或前序哈希被修改");
             }
             String expectedHash = calculateHash(operationLog);
             if (!expectedHash.equals(operationLog.getLogHash())) {
-                return result(logs.size(), valid, legacyCount, operationLog.getId(),
+                return result(
+                        logs.size(),
+                        valid,
+                        legacyCount,
+                        operationLog.getId(),
                         "本日志哈希不匹配，用户、时间、URL、参数或执行结果等字段可能被修改");
             }
             valid++;
@@ -96,7 +96,9 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         appendField(canonical, "createTime", operationLog.getCreateTime());
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(
+                            digest.digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("当前运行环境不支持SHA-256", e);
         }
@@ -117,8 +119,8 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         return StringUtils.hasText(hash) ? hash.trim() : null;
     }
 
-    private LogIntegrityVO result(long total, long valid, long legacyCount,
-                                  Long firstInvalidId, String invalidReason) {
+    private LogIntegrityVO result(
+            long total, long valid, long legacyCount, Long firstInvalidId, String invalidReason) {
         LogIntegrityVO result = new LogIntegrityVO();
         result.setTotal(total);
         result.setValid(valid);
@@ -128,8 +130,10 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         if (firstInvalidId == null) {
             message.append("校验通过：").append(valid).append(" 条链内日志完整");
         } else {
-            message.append("校验失败：首个异常日志ID=").append(firstInvalidId)
-                    .append("，").append(invalidReason);
+            message.append("校验失败：首个异常日志ID=")
+                    .append(firstInvalidId)
+                    .append("，")
+                    .append(invalidReason);
         }
         if (legacyCount > 0) {
             message.append("；").append(legacyCount).append(" 条历史空哈希日志未纳入链，不视为篡改");

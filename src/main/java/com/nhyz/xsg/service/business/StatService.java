@@ -10,9 +10,7 @@ import com.nhyz.xsg.entity.vo.VisitSourceVO;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 统计服务接口: 后台仪表盘与访问/内容统计(基于 visit_log 等表聚合)
- */
+/** 统计服务接口: 后台仪表盘与访问/内容统计(基于 visit_log 等表聚合) */
 public interface StatService {
 
     /**

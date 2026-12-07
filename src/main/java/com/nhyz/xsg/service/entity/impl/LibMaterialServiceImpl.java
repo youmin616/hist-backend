@@ -1,18 +1,18 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.LibMaterial;
-import com.nhyz.xsg.mapper.LibMaterialMapper;
-import com.nhyz.xsg.service.entity.LibMaterialService;
+import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.entity.vo.CategoryCountVO;
 import com.nhyz.xsg.entity.vo.LibMaterialVO;
-import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.mapper.LibMaterialMapper;
 import com.nhyz.xsg.mapper.SysFileMapper;
+import com.nhyz.xsg.service.entity.LibMaterialService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -23,67 +23,85 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 资料库素材实现: 人工上传与 AI 采集共表(source_type 区分),
- * 人工通道固定来源为"人工上传"且不允许改来源类型; 查询时回填文件 URL。
- */
+/** 资料库素材实现: 人工上传与 AI 采集共表(source_type 区分), 人工通道固定来源为"人工上传"且不允许改来源类型; 查询时回填文件 URL。 */
 @Service
 @RequiredArgsConstructor
 public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMaterial>
         implements LibMaterialService {
 
-    private static final java.util.Set<String> CATEGORIES = java.util.Set.of(
-            "图片", "视频", "文档", "荣誉", "人物", "活动", "大事记", "案例", "校庆",
-            "设计参考", "文案参考", "布局参考", "功能参考");
-    private static final java.util.Set<String> ANNIVERSARY_TYPES = java.util.Set.of(
-            "VIDEO", "DOC", "GUEST", "ACTIVITY", "RETURN");
+    private static final java.util.Set<String> CATEGORIES =
+            java.util.Set.of(
+                    "图片", "视频", "文档", "荣誉", "人物", "活动", "大事记", "案例", "校庆", "设计参考", "文案参考", "布局参考",
+                    "功能参考");
+    private static final java.util.Set<String> ANNIVERSARY_TYPES =
+            java.util.Set.of("VIDEO", "DOC", "GUEST", "ACTIVITY", "RETURN");
 
     private final SysFileMapper sysFileMapper;
     private final com.nhyz.xsg.service.business.FileStandardizationService standardizationService;
 
     @Override
-    public Page<LibMaterialVO> pageQuery(long current, long size, String category, String title,
-                                         String year, String sourceType, String anniversaryType) {
-        Page<LibMaterial> page = page(new Page<>(current, size), new LambdaQueryWrapper<LibMaterial>()
-                .eq(StringUtils.hasText(category), LibMaterial::getCategory, category)
-                .like(StringUtils.hasText(title), LibMaterial::getTitle, title)
-                .eq(StringUtils.hasText(year), LibMaterial::getYear, year)
-                .eq(StringUtils.hasText(sourceType), LibMaterial::getSourceType, sourceType)
-                .eq(StringUtils.hasText(anniversaryType), LibMaterial::getAnniversaryType, anniversaryType)
-                .orderByDesc(LibMaterial::getId));
+    public Page<LibMaterialVO> pageQuery(
+            long current,
+            long size,
+            String category,
+            String title,
+            String year,
+            String sourceType,
+            String anniversaryType) {
+        Page<LibMaterial> page =
+                baseMapper.selectPageByCondition(
+                        new Page<>(current, size),
+                        category,
+                        title,
+                        year,
+                        sourceType,
+                        anniversaryType);
 
         List<LibMaterial> records = page.getRecords();
         // 批量查文件记录再按 id 建索引回填 URL, 避免 N+1
-        List<Long> fileIds = records.stream().map(LibMaterial::getFileId)
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysFile> fileMap = fileIds.isEmpty() ? Map.of()
-                : sysFileMapper.selectBatchIds(fileIds).stream()
-                        .collect(Collectors.toMap(SysFile::getId, Function.identity()));
+        List<Long> fileIds =
+                records.stream()
+                        .map(LibMaterial::getFileId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysFile> fileMap =
+                fileIds.isEmpty()
+                        ? Map.of()
+                        : sysFileMapper.selectBatchIds(fileIds).stream()
+                                .collect(Collectors.toMap(SysFile::getId, Function.identity()));
 
         Page<LibMaterialVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(records.stream().map(m -> {
-            LibMaterialVO vo = new LibMaterialVO();
-            BeanUtils.copyProperties(m, vo);
-            SysFile file = m.getFileId() == null ? null : fileMap.get(m.getFileId());
-            vo.setFileUrl(file != null ? file.getFileUrl() : null);
-            vo.setCloudStatus(file != null ? file.getCloudStatus() : null);
-            return vo;
-        }).toList());
+        voPage.setRecords(
+                records.stream()
+                        .map(
+                                m -> {
+                                    LibMaterialVO vo = new LibMaterialVO();
+                                    BeanUtils.copyProperties(m, vo);
+                                    SysFile file =
+                                            m.getFileId() == null
+                                                    ? null
+                                                    : fileMap.get(m.getFileId());
+                                    vo.setFileUrl(file != null ? file.getFileUrl() : null);
+                                    vo.setCloudStatus(file != null ? file.getCloudStatus() : null);
+                                    return vo;
+                                })
+                        .toList());
         return voPage;
     }
 
     @Override
     public List<CategoryCountVO> categories() {
-        List<Map<String, Object>> rows = baseMapper.selectMaps(new QueryWrapper<LibMaterial>()
-                .select("category AS category", "COUNT(*) AS count")
-                .groupBy("category")
-                .orderByDesc("count"));
-        return rows.stream().map(row -> {
-            CategoryCountVO vo = new CategoryCountVO();
-            vo.setCategory((String) row.get("category"));
-            vo.setCount(((Number) row.get("count")).longValue());
-            return vo;
-        }).toList();
+        List<Map<String, Object>> rows = baseMapper.selectCategoryCounts();
+        return rows.stream()
+                .map(
+                        row -> {
+                            CategoryCountVO vo = new CategoryCountVO();
+                            vo.setCategory((String) row.get("category"));
+                            vo.setCount(((Number) row.get("count")).longValue());
+                            return vo;
+                        })
+                .toList();
     }
 
     @Override
@@ -100,8 +118,8 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
             material.setStatus("ENABLED");
         }
         save(material);
-        standardizationService.standardize(material.getFileId(), material.getCategory(),
-                material.getYear(), material.getId());
+        standardizationService.standardize(
+                material.getFileId(), material.getCategory(), material.getYear(), material.getId());
     }
 
     @Override
@@ -117,7 +135,10 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
         if (exist == null) {
             throw new BizException("资料不存在");
         }
-        String category = StringUtils.hasText(material.getCategory()) ? material.getCategory() : exist.getCategory();
+        String category =
+                StringUtils.hasText(material.getCategory())
+                        ? material.getCategory()
+                        : exist.getCategory();
         String year = material.getYear() != null ? material.getYear() : exist.getYear();
         if ("校庆".equals(category) && !StringUtils.hasText(material.getAnniversaryType())) {
             material.setAnniversaryType(exist.getAnniversaryType());
@@ -142,7 +163,8 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
         }
         List<LibMaterial> materials = listByIds(ids);
         for (LibMaterial material : materials) {
-            if ("校庆".equals(category) && !ANNIVERSARY_TYPES.contains(material.getAnniversaryType())) {
+            if ("校庆".equals(category)
+                    && !ANNIVERSARY_TYPES.contains(material.getAnniversaryType())) {
                 throw new BizException("资料「" + material.getTitle() + "」缺少校庆资料类型，请单独编辑后再归类");
             }
             standardizationService.validate(material.getFileId(), category);
@@ -150,13 +172,15 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
         for (LibMaterial material : materials) {
             material.setCategory(category);
             updateById(material);
-            standardizationService.standardize(material.getFileId(), category, material.getYear(), material.getId());
+            standardizationService.standardize(
+                    material.getFileId(), category, material.getYear(), material.getId());
         }
     }
 
     /** 校验分类与校庆结构化类型，所有人工入库入口使用同一规则。 */
     private void validateMaterial(LibMaterial material) {
-        if (!StringUtils.hasText(material.getCategory()) || !StringUtils.hasText(material.getTitle())) {
+        if (!StringUtils.hasText(material.getCategory())
+                || !StringUtils.hasText(material.getTitle())) {
             throw new BizException("分类和标题不能为空");
         }
         if (!CATEGORIES.contains(material.getCategory())) {

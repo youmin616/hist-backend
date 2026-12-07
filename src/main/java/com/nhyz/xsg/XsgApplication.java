@@ -6,10 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 import java.util.TimeZone;
 
-/**
- * 宁化一中数字化校史馆平台后端启动类。
- * @MapperScan 扫描 com.nhyz.xsg.mapper 包下的 MyBatis-Plus Mapper 接口。
- */
+/** 宁化一中数字化校史馆平台后端启动类。 @MapperScan 扫描 com.nhyz.xsg.mapper 包下的 MyBatis-Plus Mapper 接口。 */
 @SpringBootApplication
 @MapperScan("com.nhyz.xsg.mapper")
 public class XsgApplication {

@@ -1,9 +1,10 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nhyz.xsg.service.business.AiTextService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -17,8 +18,8 @@ import java.util.Map;
 
 /**
  * AI 文本辅助生成实现
- * <p>默认使用规则式生成（关键词提取 + 模板组装，离线可用）；
- * 配置 xsg.llm.*（OpenAI 兼容接口）后优先调用大模型生成更自然的简介与摘要。</p>
+ *
+ * <p>默认使用规则式生成（关键词提取 + 模板组装，离线可用）； 配置 xsg.llm.*（OpenAI 兼容接口）后优先调用大模型生成更自然的简介与摘要。
  */
 @Slf4j
 @Service
@@ -26,13 +27,14 @@ import java.util.Map;
 public class AiTextServiceImpl implements AiTextService {
 
     private final RestTemplate restTemplate = new RestTemplate();
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /** 大模型接口地址（OpenAI 兼容 /chat/completions，留空则用规则式生成） */
     @Value("${xsg.llm.endpoint:}")
     private String llmEndpoint;
+
     @Value("${xsg.llm.api-key:}")
     private String llmApiKey;
+
     @Value("${xsg.llm.model:}")
     private String llmModel;
 
@@ -42,10 +44,20 @@ public class AiTextServiceImpl implements AiTextService {
         String year = fields.getOrDefault("year", "");
         String category = fields.getOrDefault("category", "史料");
         String description = fields.getOrDefault("description", "");
-        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey) && StringUtils.hasText(llmModel)) {
+        if (StringUtils.hasText(llmEndpoint)
+                && StringUtils.hasText(llmApiKey)
+                && StringUtils.hasText(llmModel)) {
             try {
-                return callLlm("请为以下校史资料写一段80字左右的中文简介，要求客观准确、语言通顺：\n"
-                        + "标题：" + title + "\n分类：" + category + "\n年代：" + year + "\n已有描述：" + description);
+                return callLlm(
+                        "请为以下校史资料写一段80字左右的中文简介，要求客观准确、语言通顺：\n"
+                                + "标题："
+                                + title
+                                + "\n分类："
+                                + category
+                                + "\n年代："
+                                + year
+                                + "\n已有描述："
+                                + description);
             } catch (Exception e) {
                 log.warn("大模型调用失败，回退规则式生成: {}", e.getMessage());
             }
@@ -74,7 +86,9 @@ public class AiTextServiceImpl implements AiTextService {
         if (!StringUtils.hasText(content)) {
             return "";
         }
-        if (StringUtils.hasText(llmEndpoint) && StringUtils.hasText(llmApiKey) && StringUtils.hasText(llmModel)) {
+        if (StringUtils.hasText(llmEndpoint)
+                && StringUtils.hasText(llmApiKey)
+                && StringUtils.hasText(llmModel)) {
             try {
                 return callLlm("请将以下内容压缩为100字以内的中文摘要，保留关键事实：\n" + content);
             } catch (Exception e) {
@@ -105,9 +119,12 @@ public class AiTextServiceImpl implements AiTextService {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(llmApiKey);
-        Map<String, Object> body = Map.of(
-                "model", llmModel,
-                "messages", List.of(Map.of("role", "user", "content", prompt)));
+        Map<String, Object> body =
+                Map.of(
+                        "model",
+                        llmModel,
+                        "messages",
+                        List.of(Map.of("role", "user", "content", prompt)));
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
         Map<String, Object> response = restTemplate.postForObject(llmEndpoint, entity, Map.class);
         if (response == null) {

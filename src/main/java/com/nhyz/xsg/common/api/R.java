@@ -4,10 +4,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 
-/**
- * 统一返回结果: 所有 Controller 接口的响应包装。
- * code = 200 表示成功, 其余为失败码（默认 500）; msg 为提示信息, data 为业务数据。
- */
+/** 统一返回结果: 所有 Controller 接口的响应包装。 code = 200 表示成功, 其余为失败码（默认 500）; msg 为提示信息, data 为业务数据。 */
 @Data
 public class R<T> implements Serializable {
 

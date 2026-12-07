@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SysFileMapper">
+
+    <select id="selectPageOrderByIdDesc" resultType="com.nhyz.xsg.entity.po.SysFile">
+        SELECT *
+        FROM sys_file
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByFileUrls" resultType="com.nhyz.xsg.entity.po.SysFile">
+        SELECT *
+        FROM sys_file
+        WHERE file_url IN
+        <foreach collection="fileUrls" item="fileUrl" open="(" separator="," close=")">
+            #{fileUrl}
+        </foreach>
+    </select>
+</mapper>

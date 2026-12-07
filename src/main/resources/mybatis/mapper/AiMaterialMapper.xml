@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.AiMaterialMapper">
+
+    <select id="selectPageQuery" resultType="com.nhyz.xsg.entity.po.AiMaterial">
+        SELECT *
+        FROM ai_material
+        <where>
+            AND deleted = 0
+            <if test="sectionCode != null">
+                AND section_code = #{sectionCode}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="title != null">
+                AND title LIKE CONCAT('%', #{title}, '%')
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectAllOrderByIdDesc" resultType="com.nhyz.xsg.entity.po.AiMaterial">
+        SELECT *
+        FROM ai_material
+        WHERE deleted = 0
+        ORDER BY id DESC
+    </select>
+
+    <select id="countCollectedSince" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM ai_material
+        WHERE deleted = 0
+          AND collected_at &gt;= #{start}
+    </select>
+
+    <select id="countByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM ai_material
+        WHERE deleted = 0
+          AND status = #{status}
+    </select>
+
+    <select id="selectSectionCounts" resultType="java.util.Map">
+        SELECT section_code AS sectionCode, COUNT(*) AS count
+        FROM ai_material
+        WHERE deleted = 0
+        GROUP BY section_code
+        ORDER BY count DESC
+    </select>
+
+    <select id="selectSectionsByCodes" resultType="com.nhyz.xsg.entity.po.SecSection">
+        SELECT *
+        FROM sec_section
+        WHERE code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">
+            #{code}
+        </foreach>
+    </select>
+
+    <select id="selectSectionByCode" resultType="com.nhyz.xsg.entity.po.SecSection">
+        SELECT *
+        FROM sec_section
+        WHERE code = #{code}
+    </select>
+
+    <select id="countProjectMember" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND user_id = #{userId}
+    </select>
+
+    <select id="selectProjectMembers" resultType="com.nhyz.xsg.entity.po.PmProjectMember">
+        SELECT *
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectDefaultProjectMember" resultType="com.nhyz.xsg.entity.po.PmProjectMember">
+        SELECT *
+        FROM pm_project_member
+        WHERE project_id = #{projectId}
+          AND duty = #{duty}
+        <if test="sectionCode != null">
+            AND section_code = #{sectionCode}
+        </if>
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+</mapper>

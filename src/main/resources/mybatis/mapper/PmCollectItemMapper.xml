@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PmCollectItemMapper">
+
+    <select id="selectItems" resultType="com.nhyz.xsg.entity.po.PmCollectItem">
+        SELECT *
+        FROM pm_collect_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+        <if test="sectionCode != null and sectionCode.trim() != ''">
+            AND section_code = #{sectionCode}
+        </if>
+        <if test="status != null and status.trim() != ''">
+            AND status = #{status}
+        </if>
+        <if test="allowedSectionCodes != null and !allowedSectionCodes.isEmpty()">
+            AND section_code IN
+            <foreach collection="allowedSectionCodes" item="allowedCode" open="(" separator="," close=")">
+                #{allowedCode}
+            </foreach>
+        </if>
+        ORDER BY section_code ASC, id ASC
+    </select>
+
+    <select id="selectStats" resultType="map">
+        SELECT section_code AS sectionCode,
+               status AS status,
+               COALESCE(COUNT(*), 0) AS cnt
+        FROM pm_collect_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+        <if test="allowedSectionCodes != null and !allowedSectionCodes.isEmpty()">
+            AND section_code IN
+            <foreach collection="allowedSectionCodes" item="allowedCode" open="(" separator="," close=")">
+                #{allowedCode}
+            </foreach>
+        </if>
+        GROUP BY section_code, status
+    </select>
+
+    <update id="clearMaterial">
+        UPDATE pm_collect_item
+        SET material_id = NULL,
+            status = #{status}
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <select id="countByProjectIdAndSectionCodeAndItemName" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM pm_collect_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+          AND section_code = #{sectionCode}
+          AND item_name = #{itemName}
+    </select>
+
+    <select id="selectByProjectId" resultType="com.nhyz.xsg.entity.po.PmCollectItem">
+        SELECT *
+        FROM pm_collect_item
+        WHERE deleted = 0
+          AND project_id = #{projectId}
+    </select>
+</mapper>

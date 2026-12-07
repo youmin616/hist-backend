@@ -3,13 +3,12 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 门户设置
- */
+/** 门户设置 */
 @Data
 @TableName("portal_setting")
 public class PortalSetting {

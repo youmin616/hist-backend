@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
+
 import lombok.Data;
 
-/**
- * 纲要/设计方向新版本保存请求参数
- */
+/** 纲要/设计方向新版本保存请求参数 */
 @Data
 public class OutlineSaveDTO {
 

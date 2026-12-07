@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 公开征集记录视图，仅包含允许公开展示的字段。
- */
+/** 公开征集记录视图，仅包含允许公开展示的字段。 */
 @Data
 public class PublicSubmissionVO {
 

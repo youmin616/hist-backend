@@ -3,20 +3,24 @@ package com.nhyz.xsg.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+
 import jakarta.annotation.PostConstruct;
+
 import lombok.Getter;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.crypto.SecretKey;
+
 /**
- * JWT 工具类: 负责 token 的生成、解析与校验, 基于 HMAC-SHA 对称密钥签名。
- * 密钥与有效期通过配置项 xsg.jwt.secret / xsg.jwt.expire-hours 注入。
+ * JWT 工具类: 负责 token 的生成、解析与校验, 基于 HMAC-SHA 对称密钥签名。 密钥与有效期通过配置项 xsg.jwt.secret /
+ * xsg.jwt.expire-hours 注入。
  */
 @Component
 public class JwtUtil {
@@ -39,9 +43,7 @@ public class JwtUtil {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * 生成 token, subject = username, claim 附带 userId
-     */
+    /** 生成 token, subject = username, claim 附带 userId */
     public String generateToken(Long userId, String username) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
@@ -56,20 +58,12 @@ public class JwtUtil {
                 .compact();
     }
 
-    /**
-     * 解析 token, 校验失败抛异常
-     */
+    /** 解析 token, 校验失败抛异常 */
     public Claims parseToken(String token) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
     }
 
-    /**
-     * 校验 token 是否有效: 签名正确且未过期返回 true, 解析抛出的任何异常都视为无效
-     */
+    /** 校验 token 是否有效: 签名正确且未过期返回 true, 解析抛出的任何异常都视为无效 */
     public boolean validateToken(String token) {
         try {
             Claims claims = parseToken(token);

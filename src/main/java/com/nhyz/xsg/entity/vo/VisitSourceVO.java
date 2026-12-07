@@ -6,9 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/**
- * 访客来源分析视图(设备类型与IP网段分布)
- */
+/** 访客来源分析视图(设备类型与IP网段分布) */
 @Data
 public class VisitSourceVO {
 
@@ -18,9 +16,7 @@ public class VisitSourceVO {
     /** IP网段分布(前两段聚合, 前10) */
     private List<IpSegmentItem> ipSegments;
 
-    /**
-     * 设备类型计数项
-     */
+    /** 设备类型计数项 */
     @Data
     @AllArgsConstructor
     @NoArgsConstructor
@@ -31,9 +27,7 @@ public class VisitSourceVO {
         private Long count;
     }
 
-    /**
-     * IP网段计数项
-     */
+    /** IP网段计数项 */
     @Data
     @AllArgsConstructor
     @NoArgsConstructor

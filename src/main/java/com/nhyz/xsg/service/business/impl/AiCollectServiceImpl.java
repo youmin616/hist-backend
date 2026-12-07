@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nhyz.xsg.entity.po.AiCollectLog;
 import com.nhyz.xsg.entity.po.AiKeyword;
@@ -14,23 +13,21 @@ import com.nhyz.xsg.mapper.AiCollectLogMapper;
 import com.nhyz.xsg.mapper.AiKeywordMapper;
 import com.nhyz.xsg.mapper.AiMaterialMapper;
 import com.nhyz.xsg.mapper.AiSourceMapper;
-import com.nhyz.xsg.mapper.SecSectionMapper;
 import com.nhyz.xsg.service.business.AiCollectService;
 import com.nhyz.xsg.service.business.NerExtractService;
-import com.nhyz.xsg.service.entity.AiMaterialService;
 import com.nhyz.xsg.service.business.SensitiveContentService;
+import com.nhyz.xsg.service.entity.AiMaterialService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.Charset;
@@ -45,11 +42,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+
 /**
  * AI 采集引擎实现: RSS 解析 + HTML 列表页采集 + AI 处理管道 + 运行日志
- * <p>管道: 关键词匹配 → 敏感词标记 → 智能分类 → AI 摘要 → 标签提取 → 相似去重 → 入库;
- * 敏感内容保留为 PENDING 待人工复核; 抓取失败的来源不中断整体流程并返回真实原因;
- * 未配置来源时仅返回空结果，不生成演示史料</p>
+ *
+ * <p>管道: 关键词匹配 → 敏感词标记 → 智能分类 → AI 摘要 → 标签提取 → 相似去重 → 入库; 敏感内容保留为 PENDING 待人工复核;
+ * 抓取失败的来源不中断整体流程并返回真实原因; 未配置来源时仅返回空结果，不生成演示史料
  */
 @Slf4j
 @Service
@@ -57,8 +57,10 @@ import java.util.stream.Collectors;
 public class AiCollectServiceImpl implements AiCollectService {
 
     /** 停用词(标签提取时过滤) */
-    private static final List<String> STOP_WORDS = List.of(
-            "的", "了", "在", "和", "与", "是", "我", "你", "他", "们", "为", "以", "及", "等", "将", "对", "关于");
+    private static final List<String> STOP_WORDS =
+            List.of(
+                    "的", "了", "在", "和", "与", "是", "我", "你", "他", "们", "为", "以", "及", "等", "将", "对",
+                    "关于");
 
     /** RSS 每源最多抓取条数 */
     private static final int MAX_PER_SOURCE = 20;
@@ -70,21 +72,24 @@ public class AiCollectServiceImpl implements AiCollectService {
     private static final int SIMILAR_CHECK_LIMIT = 200;
     /** 相似度阈值(字符 bigram Jaccard) */
     private static final double SIMILAR_THRESHOLD = 0.8;
+
     private static final int TIMEOUT_MS = 5000;
 
     /** a 标签提取(href 与 innerText) */
-    private static final Pattern ANCHOR_PATTERN = Pattern.compile(
-            "<a\\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern ANCHOR_PATTERN =
+            Pattern.compile(
+                    "<a\\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
+                    Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     /** 网页中的图片地址（src/data-src，兼容懒加载） */
-    private static final Pattern IMAGE_PATTERN = Pattern.compile(
-            "<img\\s+[^>]*(?:src|data-src)=[\"']([^\"']+)[\"'][^>]*>",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern IMAGE_PATTERN =
+            Pattern.compile(
+                    "<img\\s+[^>]*(?:src|data-src)=[\"']([^\"']+)[\"'][^>]*>",
+                    Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     /** HTML 标签剔除 */
     private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]+>");
     /** charset 声明检测 */
-    private static final Pattern CHARSET_PATTERN = Pattern.compile(
-            "charset=[\"']?([a-zA-Z0-9_-]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHARSET_PATTERN =
+            Pattern.compile("charset=[\"']?([a-zA-Z0-9_-]+)", Pattern.CASE_INSENSITIVE);
     /** 空白/标点剔除(标题归一化用) */
     private static final Pattern NORMALIZE_PATTERN = Pattern.compile("[\\s\\p{Punct}]+");
     /** 连续中文词提取 */
@@ -96,13 +101,11 @@ public class AiCollectServiceImpl implements AiCollectService {
     private final AiMaterialService materialService;
     private final NerExtractService nerExtractService;
     private final AiCollectLogMapper collectLogMapper;
-    private final SecSectionMapper sectionMapper;
     private final com.nhyz.xsg.service.business.OcrService ocrService;
     private final SensitiveContentService sensitiveContentService;
 
     /** 候选条目 */
-    private record Candidate(String title, String link, String description, String sourceName) {
-    }
+    private record Candidate(String title, String link, String description, String sourceName) {}
 
     @Override
     public CollectResultVO collect(String sectionCode, String triggerType) {
@@ -114,22 +117,27 @@ public class AiCollectServiceImpl implements AiCollectService {
         result.setFiltered(0);
 
         // 全系统启用词库按板块分组(关键词匹配与智能分类共用)
-        Map<String, List<String>> sectionKeywords = keywordMapper.selectList(
-                        new LambdaQueryWrapper<AiKeyword>().eq(AiKeyword::getStatus, 1))
-                .stream().collect(Collectors.groupingBy(AiKeyword::getSectionCode,
-                        LinkedHashMap::new,
-                        Collectors.mapping(AiKeyword::getKeyword, Collectors.toList())));
+        Map<String, List<String>> sectionKeywords =
+                keywordMapper.selectEnabled().stream()
+                        .collect(
+                                Collectors.groupingBy(
+                                        AiKeyword::getSectionCode,
+                                        LinkedHashMap::new,
+                                        Collectors.mapping(
+                                                AiKeyword::getKeyword, Collectors.toList())));
         // 全部板块探查(ALL): 合并全部板块词库做匹配; 指定板块则用该板块词库
-        boolean allSections = !StringUtils.hasText(sectionCode) || "ALL".equalsIgnoreCase(sectionCode);
-        List<String> keywords = allSections
-                ? sectionKeywords.values().stream().flatMap(List::stream).distinct().toList()
-                : sectionKeywords.getOrDefault(sectionCode, List.of());
+        boolean allSections =
+                !StringUtils.hasText(sectionCode) || "ALL".equalsIgnoreCase(sectionCode);
+        List<String> keywords =
+                allSections
+                        ? sectionKeywords.values().stream()
+                                .flatMap(List::stream)
+                                .distinct()
+                                .toList()
+                        : sectionKeywords.getOrDefault(sectionCode, List.of());
 
         // 来源选择: 指定板块 = 该板块来源 + 全部板块(ALL)来源; 全部探查 = 所有启用来源
-        List<AiSource> sources = sourceMapper.selectList(new LambdaQueryWrapper<AiSource>()
-                .eq(AiSource::getStatus, 1)
-                .and(!allSections, w -> w.eq(AiSource::getSectionCode, sectionCode)
-                        .or().eq(AiSource::getSectionCode, "ALL")));
+        List<AiSource> sources = sourceMapper.selectEnabledForCollect(sectionCode, allSections);
 
         // 1. 抓取：单个来源失败不中断其他来源，同时保留可读错误供页面展示。
         List<Candidate> candidates = new ArrayList<>();
@@ -143,9 +151,14 @@ public class AiCollectServiceImpl implements AiCollectService {
                 successCount++;
             } catch (Exception e) {
                 failCount++;
-                String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                String reason =
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 failures.add(source.getSourceName() + "：" + reason);
-                log.warn("AI采集来源失败[{} {}]: {}", source.getSourceName(), source.getSourceUrl(), reason);
+                log.warn(
+                        "AI采集来源失败[{} {}]: {}",
+                        source.getSourceName(),
+                        source.getSourceUrl(),
+                        reason);
             }
         }
         // 未配置来源时返回真实空结果，不生成任何演示文章或虚构史料。
@@ -155,19 +168,24 @@ public class AiCollectServiceImpl implements AiCollectService {
         result.setSourceFailed(failCount);
 
         // 相似去重用的历史素材(全量标题做归一化精确比对, 最近200条做相似度比对)
-        List<AiMaterial> history = materialMapper.selectList(new LambdaQueryWrapper<AiMaterial>()
-                .orderByDesc(AiMaterial::getId));
-        Map<String, String> normalizedTitles = history.stream()
-                .collect(Collectors.toMap(AiMaterial::getTitle, m -> normalize(m.getTitle()), (a, b) -> a));
-        List<String> recentTitles = history.stream()
-                .limit(SIMILAR_CHECK_LIMIT).map(AiMaterial::getTitle).toList();
+        List<AiMaterial> history = materialMapper.selectAllOrderByIdDesc();
+        Map<String, String> normalizedTitles =
+                history.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        AiMaterial::getTitle,
+                                        m -> normalize(m.getTitle()),
+                                        (a, b) -> a));
+        List<String> recentTitles =
+                history.stream().limit(SIMILAR_CHECK_LIMIT).map(AiMaterial::getTitle).toList();
 
         // 3. AI 处理管道
         for (Candidate candidate : candidates) {
             String text = candidate.title() + " " + candidate.description();
             // 时效筛选只用于明确指定的办学成果采集；历史文献中的旧年份不能因此被误删。
             Integer year = extractYear(text);
-            if ("ACHIEVEMENT".equals(sectionCode) && year != null
+            if ("ACHIEVEMENT".equals(sectionCode)
+                    && year != null
                     && year < java.time.Year.now().getValue() - 3) {
                 result.setFiltered(result.getFiltered() + 1);
                 continue;
@@ -180,16 +198,22 @@ public class AiCollectServiceImpl implements AiCollectService {
                 continue;
             }
             // 3.2 统一敏感词扫描: 不再直接丢弃，入库后保持 PENDING 并提示人工复核
-            SensitiveContentService.ScanResult sensitiveScan = sensitiveContentService.scan(
-                    candidate.title(), candidate.description());
+            SensitiveContentService.ScanResult sensitiveScan =
+                    sensitiveContentService.scan(candidate.title(), candidate.description());
             // 智能分类同样使用 OCR 正文，使扫描件能够按真实内容归入相应板块。
-            String assignedSection = classify(text, sectionKeywords,
-                    allSections ? "CULTURE" : sectionCode);
-            List<String> basisTags = sectionKeywords.getOrDefault(assignedSection, List.of()).stream()
-                    .filter(text::contains).toList();
+            String assignedSection =
+                    classify(text, sectionKeywords, allSections ? "CULTURE" : sectionCode);
+            List<String> basisTags =
+                    sectionKeywords.getOrDefault(assignedSection, List.of()).stream()
+                            .filter(text::contains)
+                            .toList();
             // 3.4 AI 摘要: 有描述按标点分句优先取含关键词句, 无描述用标题生成一句话
-            String summary = makeSummary(candidate.title(), candidate.description(),
-                    candidate.sourceName(), basisTags);
+            String summary =
+                    makeSummary(
+                            candidate.title(),
+                            candidate.description(),
+                            candidate.sourceName(),
+                            basisTags);
             // 3.5 标签提取: 命中关键词 + 标题高频中文词(2~4字, 过滤停用词), 逗号拼接
             String aiTags = buildTags(candidate.title(), basisTags);
             // 年份标签: 有时效信息时附加(便于按年份归档筛选)
@@ -199,7 +223,11 @@ public class AiCollectServiceImpl implements AiCollectService {
             // 3.6 相似去重: 归一化标题精确比对全量 + 最近200条 bigram Jaccard>0.8 判重
             String normalized = normalize(candidate.title());
             if (normalizedTitles.containsValue(normalized)
-                    || recentTitles.stream().anyMatch(t -> bigramJaccard(normalize(t), normalized) > SIMILAR_THRESHOLD)) {
+                    || recentTitles.stream()
+                            .anyMatch(
+                                    t ->
+                                            bigramJaccard(normalize(t), normalized)
+                                                    > SIMILAR_THRESHOLD)) {
                 result.setDuplicated(result.getDuplicated() + 1);
                 continue;
             }
@@ -215,11 +243,16 @@ public class AiCollectServiceImpl implements AiCollectService {
             // NER 结构化线索提取: 人物/事件/年份, 辅助检索与归档
             material.setPersons(String.join(",", nerExtractService.extractPersons(text)));
             material.setEvents(String.join(",", nerExtractService.extractEvents(text)));
-            material.setYears(String.join(",", nerExtractService.extractYears(text).stream()
-                    .map(String::valueOf).toList()));
+            material.setYears(
+                    String.join(
+                            ",",
+                            nerExtractService.extractYears(text).stream()
+                                    .map(String::valueOf)
+                                    .toList()));
             material.setStatus(AiMaterial.STATUS_PENDING);
             if (sensitiveScan.hit()) {
-                material.setAuditRemark("敏感词命中：" + String.join(",", sensitiveScan.hitWords()) + "，请人工复核");
+                material.setAuditRemark(
+                        "敏感词命中：" + String.join(",", sensitiveScan.hitWords()) + "，请人工复核");
             }
             material.setCollectedAt(LocalDateTime.now());
             materialService.autoAssign(material);
@@ -234,9 +267,16 @@ public class AiCollectServiceImpl implements AiCollectService {
         if (sources.isEmpty()) {
             summary = "当前板块没有启用的采集来源，请先在“采集来源”中添加并启用网址";
         } else {
-            summary = String.format("来源%d个，成功%d个，失败%d个；抓取%d条，新增%d条，去重%d条，过滤%d条",
-                    sources.size(), successCount, failCount, result.getFetched(), result.getInserted(),
-                    result.getDuplicated(), result.getFiltered());
+            summary =
+                    String.format(
+                            "来源%d个，成功%d个，失败%d个；抓取%d条，新增%d条，去重%d条，过滤%d条",
+                            sources.size(),
+                            successCount,
+                            failCount,
+                            result.getFetched(),
+                            result.getInserted(),
+                            result.getDuplicated(),
+                            result.getFiltered());
             if (!failures.isEmpty()) {
                 summary += "；失败详情：" + String.join("；", failures.stream().limit(3).toList());
             }
@@ -258,31 +298,43 @@ public class AiCollectServiceImpl implements AiCollectService {
 
     @Override
     public Page<AiCollectLogVO> logPage(long current, long size) {
-        Page<AiCollectLog> page = collectLogMapper.selectPage(new Page<>(current, size),
-                new LambdaQueryWrapper<AiCollectLog>().orderByDesc(AiCollectLog::getId));
-        List<String> codes = page.getRecords().stream().map(AiCollectLog::getSectionCode)
-                .filter(java.util.Objects::nonNull).distinct().toList();
-        Map<String, SecSection> sectionMap = codes.isEmpty() ? Map.of()
-                : sectionMapper.selectList(new LambdaQueryWrapper<SecSection>().in(SecSection::getCode, codes))
-                        .stream().collect(Collectors.toMap(SecSection::getCode, s -> s));
-        Page<AiCollectLogVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(page.getRecords().stream().map(l -> {
-            AiCollectLogVO vo = new AiCollectLogVO();
-            org.springframework.beans.BeanUtils.copyProperties(l, vo);
-            SecSection section = l.getSectionCode() == null ? null : sectionMap.get(l.getSectionCode());
-            vo.setSectionName(section != null ? section.getName() : null);
-            return vo;
-        }).toList());
+        Page<AiCollectLog> page =
+                collectLogMapper.selectPageOrderByIdDesc(new Page<>(current, size));
+        List<String> codes =
+                page.getRecords().stream()
+                        .map(AiCollectLog::getSectionCode)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<String, SecSection> sectionMap =
+                codes.isEmpty()
+                        ? Map.of()
+                        : collectLogMapper.selectSectionsByCodes(codes).stream()
+                                .collect(Collectors.toMap(SecSection::getCode, s -> s));
+        Page<AiCollectLogVO> voPage =
+                new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(
+                page.getRecords().stream()
+                        .map(
+                                l -> {
+                                    AiCollectLogVO vo = new AiCollectLogVO();
+                                    org.springframework.beans.BeanUtils.copyProperties(l, vo);
+                                    SecSection section =
+                                            l.getSectionCode() == null
+                                                    ? null
+                                                    : sectionMap.get(l.getSectionCode());
+                                    vo.setSectionName(section != null ? section.getName() : null);
+                                    return vo;
+                                })
+                        .toList());
         return voPage;
     }
 
-    /**
-     * 抓取单个来源：支持 RSS、HTML、图片与 PDF。
-     * 图片/扫描件下载到临时文件后执行本地 OCR，识别文字再进入统一 AI 处理管道。
-     */
+    /** 抓取单个来源：支持 RSS、HTML、图片与 PDF。 图片/扫描件下载到临时文件后执行本地 OCR，识别文字再进入统一 AI 处理管道。 */
     private List<Candidate> fetchSource(AiSource source) throws Exception {
         URL url = new URL(source.getSourceUrl().trim());
-        if (!"http".equalsIgnoreCase(url.getProtocol()) && !"https".equalsIgnoreCase(url.getProtocol())) {
+        if (!"http".equalsIgnoreCase(url.getProtocol())
+                && !"https".equalsIgnoreCase(url.getProtocol())) {
             throw new BizException("采集来源仅支持 HTTP/HTTPS 地址");
         }
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -291,8 +343,11 @@ public class AiCollectServiceImpl implements AiCollectService {
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(Math.max(TIMEOUT_MS, 15000));
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
-            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml,image/*,application/pdf,*/*;q=0.8");
+            conn.setRequestProperty(
+                    "User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
+            conn.setRequestProperty(
+                    "Accept",
+                    "text/html,application/xhtml+xml,application/xml,image/*,application/pdf,*/*;q=0.8");
             int status = conn.getResponseCode();
             if (status >= 400) {
                 throw new BizException("来源返回 HTTP " + status + "，请检查网址、访问权限或网站防盗采集设置");
@@ -304,13 +359,20 @@ public class AiCollectServiceImpl implements AiCollectService {
         if (body.length > 30 * 1024 * 1024) {
             throw new BizException("媒体来源超过 30MB 安全限制");
         }
-        String contentType = conn.getContentType() == null ? "" : conn.getContentType().toLowerCase();
+        String contentType =
+                conn.getContentType() == null ? "" : conn.getContentType().toLowerCase();
         String urlPath = source.getSourceUrl().toLowerCase().split("[?#]")[0];
-        boolean image = contentType.startsWith("image/")
-                || urlPath.matches(".*\\.(jpg|jpeg|png|bmp|gif|tif|tiff|webp)$");
+        boolean image =
+                contentType.startsWith("image/")
+                        || urlPath.matches(".*\\.(jpg|jpeg|png|bmp|gif|tif|tiff|webp)$");
         boolean pdf = contentType.contains("pdf") || urlPath.endsWith(".pdf");
         if (image || pdf) {
-            String suffix = pdf ? ".pdf" : urlPath.contains(".") ? urlPath.substring(urlPath.lastIndexOf('.')) : ".img";
+            String suffix =
+                    pdf
+                            ? ".pdf"
+                            : urlPath.contains(".")
+                                    ? urlPath.substring(urlPath.lastIndexOf('.'))
+                                    : ".img";
             java.nio.file.Path temp = java.nio.file.Files.createTempFile("xsg-ai-media-", suffix);
             try {
                 java.nio.file.Files.write(temp, body);
@@ -319,14 +381,20 @@ public class AiCollectServiceImpl implements AiCollectService {
                     throw new BizException("图片或扫描件未识别出有效文字");
                 }
                 String fileName = urlPath.substring(urlPath.lastIndexOf('/') + 1);
-                String title = source.getSourceName() + " · " + (fileName.isBlank() ? "图片扫描资料" : fileName);
-                return List.of(new Candidate(title, source.getSourceUrl(), ocrText, source.getSourceName()));
+                String title =
+                        source.getSourceName() + " · " + (fileName.isBlank() ? "图片扫描资料" : fileName);
+                return List.of(
+                        new Candidate(
+                                title, source.getSourceUrl(), ocrText, source.getSourceName()));
             } finally {
                 java.nio.file.Files.deleteIfExists(temp);
             }
         }
-        boolean isRss = contentType.contains("xml")
-                || urlPath.endsWith(".xml") || urlPath.endsWith(".rss") || urlPath.endsWith(".atom");
+        boolean isRss =
+                contentType.contains("xml")
+                        || urlPath.endsWith(".xml")
+                        || urlPath.endsWith(".rss")
+                        || urlPath.endsWith(".atom");
         if (isRss) {
             return parseRss(body, source);
         }
@@ -334,8 +402,8 @@ public class AiCollectServiceImpl implements AiCollectService {
     }
 
     /**
-     * RSS/Atom 解析: JDK 内置 DOM, 禁用 DTD/XInclude/实体展开防 XXE;
-     * RSS 取 item 节点, 无 item 时按 Atom 取 entry 节点; 每源最多 {@link #MAX_PER_SOURCE} 条
+     * RSS/Atom 解析: JDK 内置 DOM, 禁用 DTD/XInclude/实体展开防 XXE; RSS 取 item 节点, 无 item 时按 Atom 取 entry 节点;
+     * 每源最多 {@link #MAX_PER_SOURCE} 条
      */
     private List<Candidate> parseRss(byte[] body, AiSource source) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
@@ -359,25 +427,32 @@ public class AiCollectServiceImpl implements AiCollectService {
             String description;
             if (atom) {
                 NodeList linkNodes = el.getElementsByTagName("link");
-                link = linkNodes.getLength() > 0
-                        ? ((Element) linkNodes.item(0)).getAttribute("href") : null;
+                link =
+                        linkNodes.getLength() > 0
+                                ? ((Element) linkNodes.item(0)).getAttribute("href")
+                                : null;
                 description = firstNonEmpty(firstText(el, "summary"), firstText(el, "content"));
             } else {
                 link = firstText(el, "link");
-                description = firstNonEmpty(firstText(el, "description"),
-                        firstText(el, "content:encoded"));
+                description =
+                        firstNonEmpty(
+                                firstText(el, "description"), firstText(el, "content:encoded"));
             }
             if (title != null && !title.isBlank()) {
-                items.add(new Candidate(title.trim(), link,
-                        description == null ? "" : stripTags(description), source.getSourceName()));
+                items.add(
+                        new Candidate(
+                                title.trim(),
+                                link,
+                                description == null ? "" : stripTags(description),
+                                source.getSourceName()));
             }
         }
         return items;
     }
 
     /**
-     * HTML 列表页采集: 正则提取 a 标签, innerText 去标签后长度>=8 才保留;
-     * href 相对路径以源 URL 为基址解析为绝对地址, javascript:/# 开头丢弃; 每源最多 {@link #MAX_HTML_PER_SOURCE} 条
+     * HTML 列表页采集: 正则提取 a 标签, innerText 去标签后长度>=8 才保留; href 相对路径以源 URL 为基址解析为绝对地址, javascript:/#
+     * 开头丢弃; 每源最多 {@link #MAX_HTML_PER_SOURCE} 条
      */
     private List<Candidate> parseHtmlList(byte[] body, AiSource source) throws Exception {
         String html = decodeBody(body);
@@ -405,7 +480,8 @@ public class AiCollectServiceImpl implements AiCollectService {
             if (text.length() >= 8) {
                 String description = "";
                 // 前 8 篇详情页继续抓取正文，使摘要、人物/事件/年份提取不再只有标题可用。
-                if (articleCount < 8 && !lowerUrl.matches(".*\\.(pdf|jpg|jpeg|png|gif|bmp|tif|tiff)$")) {
+                if (articleCount < 8
+                        && !lowerUrl.matches(".*\\.(pdf|jpg|jpeg|png|gif|bmp|tif|tiff)$")) {
                     articleCount++;
                     try {
                         description = fetchArticleText(absolute);
@@ -448,13 +524,14 @@ public class AiCollectServiceImpl implements AiCollectService {
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS * 2);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
+            conn.setRequestProperty(
+                    "User-Agent", "Mozilla/5.0 (compatible; NHYZ-XSG-SchoolHistoryBot/1.0)");
             if (conn.getResponseCode() >= 400) {
                 throw new BizException("详情页返回 HTTP " + conn.getResponseCode());
             }
             byte[] body = conn.getInputStream().readNBytes(5 * 1024 * 1024 + 1);
-            String html = decodeBody(body)
-                    .replaceAll("(?is)<(script|style|noscript)[^>]*>.*?</\\1>", "");
+            String html =
+                    decodeBody(body).replaceAll("(?is)<(script|style|noscript)[^>]*>.*?</\\1>", "");
             String text = stripTags(html).replaceAll("\\s+", " ").trim();
             return text.substring(0, Math.min(20000, text.length()));
         } finally {
@@ -462,10 +539,7 @@ public class AiCollectServiceImpl implements AiCollectService {
         }
     }
 
-    /**
-     * 响应体解码: 优先 meta charset 声明; 无声明时按 UTF-8 严格解码,
-     * 失败(含中文特征的字节序列非 UTF-8)回退 GBK
-     */
+    /** 响应体解码: 优先 meta charset 声明; 无声明时按 UTF-8 严格解码, 失败(含中文特征的字节序列非 UTF-8)回退 GBK */
     private String decodeBody(byte[] body) {
         String head = new String(body, 0, Math.min(body.length, 1024), StandardCharsets.ISO_8859_1);
         Matcher matcher = CHARSET_PATTERN.matcher(head);
@@ -476,20 +550,20 @@ public class AiCollectServiceImpl implements AiCollectService {
             }
         }
         try {
-            return StandardCharsets.UTF_8.newDecoder()
+            return StandardCharsets.UTF_8
+                    .newDecoder()
                     .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                     .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                    .decode(java.nio.ByteBuffer.wrap(body)).toString();
+                    .decode(java.nio.ByteBuffer.wrap(body))
+                    .toString();
         } catch (Exception e) {
             return new String(body, Charset.forName("GBK"));
         }
     }
 
-    /**
-     * 智能分类: 统计每个板块启用词库在标题中的命中数, 得分最高(>0)的板块胜出;
-     * 无命中时归来源配置的板块
-     */
-    private String classify(String title, Map<String, List<String>> sectionKeywords, String defaultSection) {
+    /** 智能分类: 统计每个板块启用词库在标题中的命中数, 得分最高(>0)的板块胜出; 无命中时归来源配置的板块 */
+    private String classify(
+            String title, Map<String, List<String>> sectionKeywords, String defaultSection) {
         String best = defaultSection;
         int bestScore = 0;
         for (Map.Entry<String, List<String>> entry : sectionKeywords.entrySet()) {
@@ -508,11 +582,11 @@ public class AiCollectServiceImpl implements AiCollectService {
         return m.find() ? Integer.parseInt(m.group(1)) : null;
     }
 
-    /**
-     * 规则摘要：按标点分句，优先保留关键词句并截取前两句；未调用大模型，前缀明确标为【规则摘要】
-     */
-    private String makeSummary(String title, String description, String sourceName, List<String> keywords) {
-        String plain = description == null ? "" : stripTags(description).replaceAll("\\s+", " ").trim();
+    /** 规则摘要：按标点分句，优先保留关键词句并截取前两句；未调用大模型，前缀明确标为【规则摘要】 */
+    private String makeSummary(
+            String title, String description, String sourceName, List<String> keywords) {
+        String plain =
+                description == null ? "" : stripTags(description).replaceAll("\\s+", " ").trim();
         String body;
         if (plain.isEmpty()) {
             body = String.format("本条为%s采集到的相关内容「%s」, 详情见来源链接。", sourceName, title);
@@ -545,9 +619,7 @@ public class AiCollectServiceImpl implements AiCollectService {
         return "【规则摘要】" + body;
     }
 
-    /**
-     * 标签提取: 命中关键词 + 从标题提取 2~3 个高频中文词(2~4字词频统计, 过滤停用词), 逗号拼接
-     */
+    /** 标签提取: 命中关键词 + 从标题提取 2~3 个高频中文词(2~4字词频统计, 过滤停用词), 逗号拼接 */
     private String buildTags(String title, List<String> keywords) {
         List<String> tags = new ArrayList<>(keywords);
         Map<String, Integer> freq = new HashMap<>();
@@ -568,7 +640,10 @@ public class AiCollectServiceImpl implements AiCollectService {
         freq.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .map(Map.Entry::getKey)
-                .filter(g -> tags.stream().noneMatch(g::contains) && tags.stream().noneMatch(k -> g.contains(k)))
+                .filter(
+                        g ->
+                                tags.stream().noneMatch(g::contains)
+                                        && tags.stream().noneMatch(k -> g.contains(k)))
                 .limit(3)
                 .forEach(tags::add);
         return String.join(",", tags.stream().distinct().toList());

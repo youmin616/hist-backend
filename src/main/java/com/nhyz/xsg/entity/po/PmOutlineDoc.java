@@ -3,19 +3,19 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 纲要/设计方向版本
- */
+/** 纲要/设计方向版本 */
 @Data
 @TableName("pm_outline_doc")
 public class PmOutlineDoc {
 
     /** 状态: DRAFT草稿 / REVIEWING审核中 / FINAL已定稿 */
     public static final String STATUS_DRAFT = "DRAFT";
+
     public static final String STATUS_REVIEWING = "REVIEWING";
     public static final String STATUS_FINAL = "FINAL";
     /** 修改中(审核退回或设计修改阶段) */

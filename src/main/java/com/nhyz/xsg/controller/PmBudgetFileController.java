@@ -3,9 +3,11 @@ package com.nhyz.xsg.controller;
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.PmBudgetFile;
-import com.nhyz.xsg.service.entity.PmBudgetFileService;
 import com.nhyz.xsg.entity.vo.BudgetFileVO;
+import com.nhyz.xsg.service.entity.PmBudgetFileService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,9 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 预算文件归档
- */
+/** 预算文件归档 */
 @RestController
 @RequestMapping("/pm/budget-file")
 @RequiredArgsConstructor
@@ -32,8 +32,8 @@ public class PmBudgetFileController {
      * 参数 projectId：项目 id（必填）；itemId：按预算科目过滤，可选。
      */
     @GetMapping("/list")
-    public R<List<BudgetFileVO>> list(@RequestParam Long projectId,
-                                      @RequestParam(required = false) Long itemId) {
+    public R<List<BudgetFileVO>> list(
+            @RequestParam Long projectId, @RequestParam(required = false) Long itemId) {
         return R.ok(budgetFileService.listByProject(projectId, itemId));
     }
 
@@ -48,9 +48,7 @@ public class PmBudgetFileController {
         return R.ok();
     }
 
-    /**
-     * 删除预算归档文件（DELETE /pm/budget-file/{id}，需登录）
-     */
+    /** 删除预算归档文件（DELETE /pm/budget-file/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除预算归档文件", module = "预算管理")
     public R<Void> delete(@PathVariable Long id) {

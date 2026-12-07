@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SecContentMapper">
+
+    <select id="selectPageByCondition" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0
+        <if test="allowedSectionIds != null">
+            AND section_id IN
+            <foreach collection="allowedSectionIds" item="sectionIdItem" open="(" separator="," close=")">
+                #{sectionIdItem}
+            </foreach>
+        </if>
+        <if test="sectionId != null">
+            AND section_id = #{sectionId}
+        </if>
+        <if test="status != null and status.trim() != ''">
+            AND status = #{status}
+        </if>
+        <if test="contentType != null and contentType.trim() != ''">
+            AND content_type = #{contentType}
+        </if>
+        <if test="title != null and title.trim() != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        ORDER BY is_top DESC, id DESC
+    </select>
+
+    <select id="selectPublicPage" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0
+          AND status = 'PUBLISHED'
+        <if test="sectionId != null">
+            AND section_id = #{sectionId}
+        </if>
+          AND (publish_time IS NULL OR publish_time &lt;= #{now})
+        ORDER BY is_top DESC, publish_time DESC, id DESC
+    </select>
+
+    <select id="countPublished" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM sec_content
+        WHERE deleted = 0 AND status = 'PUBLISHED'
+    </select>
+
+    <select id="countPublishedBySectionId" resultType="java.lang.Long">
+        SELECT COALESCE(COUNT(*), 0)
+        FROM sec_content
+        WHERE deleted = 0 AND status = 'PUBLISHED'
+        <if test="sectionId != null">
+            AND section_id = #{sectionId}
+        </if>
+    </select>
+
+    <select id="selectLatestPublished" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0 AND status = 'PUBLISHED'
+        ORDER BY publish_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectTopPublished" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0 AND status = 'PUBLISHED' AND is_top = 1
+        ORDER BY publish_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPublishedByKeyword" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0
+          AND status = 'PUBLISHED'
+          AND (title LIKE CONCAT('%', #{keyword}, '%')
+               OR content LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY publish_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectBySectionIdsAndTitles" resultType="com.nhyz.xsg.entity.po.SecContent">
+        SELECT *
+        FROM sec_content
+        WHERE deleted = 0
+          AND section_id IN
+          <foreach collection="sectionIds" item="sectionId" open="(" separator="," close=")">
+              #{sectionId}
+          </foreach>
+          AND title IN
+          <foreach collection="titles" item="title" open="(" separator="," close=")">
+              #{title}
+          </foreach>
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectContentStatusCounts" resultType="map">
+        SELECT section_id AS sectionId,
+               status AS status,
+               COALESCE(COUNT(*), 0) AS count
+        FROM sec_content
+        WHERE deleted = 0
+        GROUP BY section_id, status
+    </select>
+</mapper>

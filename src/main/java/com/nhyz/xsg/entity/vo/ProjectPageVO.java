@@ -6,9 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 项目分页列表项视图(附任务与预算执行统计)
- */
+/** 项目分页列表项视图(附任务与预算执行统计) */
 @Data
 public class ProjectPageVO {
 

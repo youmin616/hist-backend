@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 仪表盘汇总返回视图
- */
+/** 仪表盘汇总返回视图 */
 @Data
 public class DashboardVO {
 

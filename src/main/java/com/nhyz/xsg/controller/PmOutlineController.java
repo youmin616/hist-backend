@@ -9,13 +9,16 @@ import com.nhyz.xsg.entity.po.PmOutlineDoc;
 import com.nhyz.xsg.entity.po.PmOutlineFile;
 import com.nhyz.xsg.entity.po.PmOutlineReview;
 import com.nhyz.xsg.entity.vo.OutlineFileVO;
+import com.nhyz.xsg.entity.vo.OutlineListVO;
 import com.nhyz.xsg.entity.vo.OutlineReviewVO;
 import com.nhyz.xsg.service.business.PmOutlineDocService;
 import com.nhyz.xsg.service.entity.PmOutlineFileService;
 import com.nhyz.xsg.service.entity.PmOutlineReviewService;
-import com.nhyz.xsg.entity.vo.OutlineListVO;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,9 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 纲要/设计方向版本管理
- */
+/** 纲要/设计方向版本管理 */
 @RestController
 @RequestMapping("/pm/outline")
 @RequiredArgsConstructor
@@ -46,14 +47,11 @@ public class PmOutlineController {
      * 参数 projectId：项目 id；docType：文档类型（建设纲要/设计方向等）。
      */
     @GetMapping("/list")
-    public R<List<OutlineListVO>> list(@RequestParam Long projectId,
-                                       @RequestParam String docType) {
+    public R<List<OutlineListVO>> list(@RequestParam Long projectId, @RequestParam String docType) {
         return R.ok(outlineDocService.listVersions(projectId, docType));
     }
 
-    /**
-     * 查询纲要全文（GET /pm/outline/{id}，需登录）
-     */
+    /** 查询纲要全文（GET /pm/outline/{id}，需登录） */
     @GetMapping("/{id}")
     public R<PmOutlineDoc> getById(@PathVariable Long id) {
         return R.ok(outlineDocService.getFull(id));
@@ -124,7 +122,8 @@ public class PmOutlineController {
     @PostMapping("/review")
     @OpLog(value = "提交纲要评审意见", module = "纲要管理")
     public R<Void> addReview(@RequestBody PmOutlineReview review) {
-        outlineReviewService.addReview(review.getOutlineId(), review.getOpinion(), review.getResult());
+        outlineReviewService.addReview(
+                review.getOutlineId(), review.getOpinion(), review.getResult());
         return R.ok();
     }
 
@@ -148,9 +147,7 @@ public class PmOutlineController {
         return R.ok();
     }
 
-    /**
-     * 删除纲要附件（DELETE /pm/outline/file/{id}，需登录，仅解除关联不删物理文件）
-     */
+    /** 删除纲要附件（DELETE /pm/outline/file/{id}，需登录，仅解除关联不删物理文件） */
     @DeleteMapping("/file/{id}")
     @OpLog(value = "删除纲要附件", module = "纲要管理")
     public R<Void> deleteFile(@PathVariable Long id) {

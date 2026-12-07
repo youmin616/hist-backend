@@ -2,15 +2,11 @@ package com.nhyz.xsg.entity.po;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
-import java.time.LocalDateTime;
-
-/**
- * AI探查关键词
- */
+/** AI探查关键词 */
 @Data
 @TableName("ai_keyword")
 public class AiKeyword {

@@ -6,14 +6,13 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 用户
- */
+/** 用户 */
 @Data
 @TableName("sys_user")
 public class SysUser {
@@ -26,8 +25,7 @@ public class SysUser {
     private String username;
 
     /** 密码(BCrypt)（password） */
-    @JsonIgnore
-    private String password;
+    @JsonIgnore private String password;
 
     /** 昵称/姓名（nickname） */
     private String nickname;
@@ -54,9 +52,7 @@ public class SysUser {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    @JsonIgnore
-    private Integer deleted;
+    @TableLogic @JsonIgnore private Integer deleted;
 
     /** 角色ID列表(非表字段, 查询时填充) */
     @TableField(exist = false)

@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 纲要附件视图(联 sys_file 取文件名与URL)
- */
+/** 纲要附件视图(联 sys_file 取文件名与URL) */
 @Data
 public class OutlineFileVO {
 

@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * AI素材池
- */
+/** AI素材池 */
 @Data
 @TableName("ai_material")
 public class AiMaterial {
 
     /** 状态: PENDING待审核 / ADOPTED已采用 / DISCARDED已废弃 */
     public static final String STATUS_PENDING = "PENDING";
+
     public static final String STATUS_ADOPTED = "ADOPTED";
     public static final String STATUS_DISCARDED = "DISCARDED";
 
@@ -82,6 +82,5 @@ public class AiMaterial {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

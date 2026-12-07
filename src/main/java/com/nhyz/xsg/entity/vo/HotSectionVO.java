@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 热门板块访问统计视图
- */
+/** 热门板块访问统计视图 */
 @Data
 public class HotSectionVO {
 

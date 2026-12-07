@@ -4,11 +4,14 @@ import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.dto.BudgetUseDTO;
 import com.nhyz.xsg.entity.po.PmBudgetItem;
-import com.nhyz.xsg.service.business.PmBudgetItemService;
 import com.nhyz.xsg.entity.vo.BudgetStatsVO;
 import com.nhyz.xsg.entity.vo.BudgetTreeNodeVO;
+import com.nhyz.xsg.service.business.PmBudgetItemService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,9 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 预算科目管理
- */
+/** 预算科目管理 */
 @RestController
 @RequestMapping("/pm/budget")
 @RequiredArgsConstructor
@@ -62,9 +63,7 @@ public class PmBudgetController {
         return R.ok();
     }
 
-    /**
-     * 删除预算科目（DELETE /pm/budget/{id}，需登录）
-     */
+    /** 删除预算科目（DELETE /pm/budget/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除预算科目", module = "预算管理")
     public R<Void> delete(@PathVariable Long id) {
@@ -94,7 +93,8 @@ public class PmBudgetController {
     /** 修改项目整体预算。 */
     @PutMapping("/total")
     @OpLog(value = "修改整体预算", module = "预算管理")
-    public R<Void> updateTotal(@RequestParam Long projectId, @RequestParam java.math.BigDecimal amount) {
+    public R<Void> updateTotal(
+            @RequestParam Long projectId, @RequestParam java.math.BigDecimal amount) {
         budgetItemService.updateBudgetTotal(projectId, amount);
         return R.ok();
     }

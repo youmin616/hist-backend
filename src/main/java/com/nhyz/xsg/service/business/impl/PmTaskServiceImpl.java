@@ -1,10 +1,8 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nhyz.xsg.entity.po.PmProjectMember;
 import com.nhyz.xsg.entity.po.PmTask;
 import com.nhyz.xsg.entity.po.PmWorkLog;
 import com.nhyz.xsg.entity.po.SysRole;
@@ -24,7 +22,9 @@ import com.nhyz.xsg.mapper.SysUserRoleMapper;
 import com.nhyz.xsg.mapper.SysUserSectionMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.PmTaskService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,11 +39,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * 项目任务服务。
- * 发布人负责创建任务、配置清单并查看进度；执行人只能勾选自己的清单项。
- * 进度始终由清单权重计算，发布人只能对未完成且确有需要时强制完成或删除。
- */
+/** 项目任务服务。 发布人负责创建任务、配置清单并查看进度；执行人只能勾选自己的清单项。 进度始终由清单权重计算，发布人只能对未完成且确有需要时强制完成或删除。 */
 @Service
 @RequiredArgsConstructor
 public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> implements PmTaskService {
@@ -61,9 +57,11 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     private final com.nhyz.xsg.service.business.PmAccessService accessService;
 
     @Override
-    public List<TaskVO> listAllProjects(Long projectId, String status, boolean onlyUnfinished, boolean onlyMine) {
+    public List<TaskVO> listAllProjects(
+            Long projectId, String status, boolean onlyUnfinished, boolean onlyMine) {
         // 跨项目任务也只允许来自当前账号已加入的项目。
-        List<Long> visibleProjectIds = projectId == null ? accessService.visibleProjectIds() : List.of(projectId);
+        List<Long> visibleProjectIds =
+                projectId == null ? accessService.visibleProjectIds() : List.of(projectId);
         if (projectId != null) {
             accessService.requireMember(projectId);
         }
@@ -71,12 +69,8 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
             return List.of();
         }
         Long uid = SecurityUtil.getUserId();
-        List<PmTask> tasks = list(new LambdaQueryWrapper<PmTask>()
-                .in(PmTask::getProjectId, visibleProjectIds)
-                .eq(StringUtils.hasText(status), PmTask::getStatus, status)
-                .ne(onlyUnfinished, PmTask::getStatus, PmTask.STATUS_DONE)
-                .eq(PmTask::getAssigneeId, uid)
-                .orderByAsc(PmTask::getEndDate));
+        List<PmTask> tasks =
+                baseMapper.selectVisibleTasks(visibleProjectIds, status, onlyUnfinished, uid);
         List<TaskVO> result = toVOList(tasks);
         fillProjectNames(result);
         return result;
@@ -87,13 +81,7 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         accessService.requireMember(projectId);
         Long uid = SecurityUtil.getUserId();
         // 项目任务页同时服务执行人与发布人，包括管理员也只能看到与本人相关的任务。
-        List<PmTask> tasks = list(new LambdaQueryWrapper<PmTask>()
-                .eq(PmTask::getProjectId, projectId)
-                .eq(StringUtils.hasText(status), PmTask::getStatus, status)
-                .eq(assigneeId != null, PmTask::getAssigneeId, assigneeId)
-                .and(w -> w.eq(PmTask::getAssigneeId, uid).or().eq(PmTask::getPublisherId, uid))
-                .orderByAsc(PmTask::getSort)
-                .orderByAsc(PmTask::getCreateTime));
+        List<PmTask> tasks = baseMapper.selectRelatedTasks(projectId, status, assigneeId, uid);
         return toVOList(tasks);
     }
 
@@ -101,11 +89,7 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     public List<TaskVO> listProjectGantt(Long projectId) {
         // 任务督办展示项目全局计划；仅项目负责人或 TASK 权限成员可读取全量任务。
         accessService.requirePermission(projectId, "TASK");
-        List<PmTask> tasks = list(new LambdaQueryWrapper<PmTask>()
-                .eq(PmTask::getProjectId, projectId)
-                .orderByAsc(PmTask::getStartDate)
-                .orderByAsc(PmTask::getSort)
-                .orderByAsc(PmTask::getId));
+        List<PmTask> tasks = baseMapper.selectGanttTasks(projectId);
         List<TaskVO> result = toVOList(tasks);
         fillProjectNames(result);
         return result;
@@ -120,12 +104,12 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         if (!StringUtils.hasText(task.getTaskName())) {
             throw new BizException("任务名称不能为空");
         }
-        if (task.getAssigneeId() == null || sysUserMapper.selectById(task.getAssigneeId()) == null) {
+        if (task.getAssigneeId() == null
+                || sysUserMapper.selectById(task.getAssigneeId()) == null) {
             throw new BizException("任务执行人不存在");
         }
-        Long assigneeMember = memberMapper.selectCount(new LambdaQueryWrapper<PmProjectMember>()
-                .eq(PmProjectMember::getProjectId, task.getProjectId())
-                .eq(PmProjectMember::getUserId, task.getAssigneeId()));
+        Long assigneeMember =
+                memberMapper.countByProjectIdAndUserId(task.getProjectId(), task.getAssigneeId());
         if (assigneeMember == null || assigneeMember == 0) {
             throw new BizException("任务执行人不是该项目成员，请先在项目团队中添加");
         }
@@ -171,7 +155,7 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
             throw new BizException("已完成任务不可删除");
         }
         removeById(id);
-        workLogMapper.delete(new LambdaQueryWrapper<PmWorkLog>().eq(PmWorkLog::getTaskId, id));
+        workLogMapper.deleteByTaskId(id);
     }
 
     @Override
@@ -206,22 +190,28 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         LocalDate today = LocalDate.now();
         LocalDate soonEnd = today.plusDays(3);
         Long uid = SecurityUtil.getUserId();
-        List<PmTask> unfinished = list(new LambdaQueryWrapper<PmTask>()
-                .eq(PmTask::getProjectId, projectId)
-                .ne(PmTask::getStatus, PmTask.STATUS_DONE)
-                .and(w -> w.eq(PmTask::getAssigneeId, uid)
-                        .or().eq(PmTask::getPublisherId, uid))
-                .orderByAsc(PmTask::getEndDate));
-        List<PmTask> overdue = unfinished.stream()
-                .filter(t -> t.getEndDate() != null && t.getEndDate().isBefore(today)).toList();
-        List<PmTask> dueSoon = unfinished.stream()
-                .filter(t -> t.getEndDate() != null && !t.getEndDate().isBefore(today)
-                        && !t.getEndDate().isAfter(soonEnd)).toList();
+        List<PmTask> unfinished = baseMapper.selectUnfinishedRelatedTasks(projectId, uid);
+        List<PmTask> overdue =
+                unfinished.stream()
+                        .filter(t -> t.getEndDate() != null && t.getEndDate().isBefore(today))
+                        .toList();
+        List<PmTask> dueSoon =
+                unfinished.stream()
+                        .filter(
+                                t ->
+                                        t.getEndDate() != null
+                                                && !t.getEndDate().isBefore(today)
+                                                && !t.getEndDate().isAfter(soonEnd))
+                        .toList();
         TaskWarningsVO vo = new TaskWarningsVO();
         vo.setOverdue(toVOList(overdue));
         vo.setDueSoon(toVOList(dueSoon));
-        vo.setTodoCount(unfinished.stream().filter(t -> PmTask.STATUS_TODO.equals(t.getStatus())).count());
-        vo.setDoingCount(unfinished.stream().filter(t -> PmTask.STATUS_IN_PROGRESS.equals(t.getStatus())).count());
+        vo.setTodoCount(
+                unfinished.stream().filter(t -> PmTask.STATUS_TODO.equals(t.getStatus())).count());
+        vo.setDoingCount(
+                unfinished.stream()
+                        .filter(t -> PmTask.STATUS_IN_PROGRESS.equals(t.getStatus()))
+                        .count());
         return vo;
     }
 
@@ -304,8 +294,12 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         workLog.setUserId(SecurityUtil.getUserId());
         workLog.setContent(StringUtils.hasText(note) ? note : "上传执行凭证 " + evidence.size() + " 个");
         workLog.setProblem(problem);
-        workLog.setResult("执行进度 " + (task.getProgress() == null ? 0 : task.getProgress()) + "%，凭证 "
-                + evidence.size() + " 个");
+        workLog.setResult(
+                "执行进度 "
+                        + (task.getProgress() == null ? 0 : task.getProgress())
+                        + "%，凭证 "
+                        + evidence.size()
+                        + " 个");
         workLog.setLogDate(LocalDate.now());
         workLogMapper.insert(workLog);
     }
@@ -338,8 +332,7 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         if ("SECTION_EDIT".equals(kind) && !StringUtils.hasText(sectionCode)) {
             throw new BizException("板块编辑任务必须指定负责板块");
         }
-        Long membership = memberMapper.selectCount(new LambdaQueryWrapper<PmProjectMember>()
-                .eq(PmProjectMember::getProjectId, projectId).eq(PmProjectMember::getUserId, userId));
+        Long membership = memberMapper.countByProjectIdAndUserId(projectId, userId);
         if (membership == null || membership == 0) {
             throw new BizException("被分配人不是该项目成员，请先在项目团队中添加");
         }
@@ -351,19 +344,23 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         task.setPublisherId(SecurityUtil.getUserId());
         task.setSectionCode(sectionCode);
         task.setAcceptStandard((String) body.get("acceptStandard"));
-        task.setEndDate(body.get("endDate") == null ? null : LocalDate.parse(body.get("endDate").toString()));
+        task.setEndDate(
+                body.get("endDate") == null
+                        ? null
+                        : LocalDate.parse(body.get("endDate").toString()));
         task.setStatus(PmTask.STATUS_TODO);
         task.setProgress(0);
         task.setSort(0);
         task.setChecklistJson(normalizeChecklist(null));
         save(task);
 
-        String roleCode = switch (kind) {
-            case "SECTION_EDIT" -> "SECTION_EDITOR";
-            case "UPLOAD" -> "LIB_EDITOR";
-            case "AUDIT" -> "INTERNAL_AUDITOR";
-            default -> throw new BizException("非法专属任务类型: " + kind);
-        };
+        String roleCode =
+                switch (kind) {
+                    case "SECTION_EDIT" -> "SECTION_EDITOR";
+                    case "UPLOAD" -> "LIB_EDITOR";
+                    case "AUDIT" -> "INTERNAL_AUDITOR";
+                    default -> throw new BizException("非法专属任务类型: " + kind);
+                };
         grantRole(userId, roleCode);
         if ("SECTION_EDIT".equals(kind)) {
             grantSection(userId, sectionCode);
@@ -373,8 +370,10 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     /** 规范化清单；未填写时生成一项占 100% 的主任务，兼容简单任务与每日清单。 */
     private String normalizeChecklist(String json) {
         try {
-            List<Map<String, Object>> items = StringUtils.hasText(json)
-                    ? objectMapper.readValue(json, new TypeReference<>() {}) : new ArrayList<>();
+            List<Map<String, Object>> items =
+                    StringUtils.hasText(json)
+                            ? objectMapper.readValue(json, new TypeReference<>() {})
+                            : new ArrayList<>();
             if (items.isEmpty()) {
                 Map<String, Object> main = new LinkedHashMap<>();
                 main.put("name", "完成任务并提交成果");
@@ -387,7 +386,8 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
                 if (!StringUtils.hasText(Objects.toString(item.get("name"), ""))) {
                     throw new BizException("清单项名称不能为空");
                 }
-                double weight = Double.parseDouble(Objects.toString(item.getOrDefault("weight", 0), "0"));
+                double weight =
+                        Double.parseDouble(Objects.toString(item.getOrDefault("weight", 0), "0"));
                 if (weight <= 0 || weight > 100) {
                     throw new BizException("清单权重必须大于0且不超过100");
                 }
@@ -419,11 +419,14 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     }
 
     private void recalculateProgress(PmTask task, List<Map<String, Object>> items) {
-        java.util.function.ToDoubleFunction<Map<String, Object>> weight = i ->
-                Double.parseDouble(Objects.toString(i.getOrDefault("weight", 0), "0"));
+        java.util.function.ToDoubleFunction<Map<String, Object>> weight =
+                i -> Double.parseDouble(Objects.toString(i.getOrDefault("weight", 0), "0"));
         double totalWeight = items.stream().mapToDouble(weight).sum();
-        double doneWeight = items.stream().filter(i -> Boolean.TRUE.equals(i.get("done")))
-                .mapToDouble(weight).sum();
+        double doneWeight =
+                items.stream()
+                        .filter(i -> Boolean.TRUE.equals(i.get("done")))
+                        .mapToDouble(weight)
+                        .sum();
         int progress = totalWeight <= 0 ? 0 : (int) Math.round(doneWeight * 100 / totalWeight);
         try {
             task.setChecklistJson(objectMapper.writeValueAsString(items));
@@ -437,8 +440,10 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         if (progress == 100 && task.getCompletedAt() == null) {
             task.setCompletedAt(java.time.LocalDateTime.now());
         }
-        task.setStatus(progress == 100 ? PmTask.STATUS_DONE
-                : progress > 0 ? PmTask.STATUS_IN_PROGRESS : PmTask.STATUS_TODO);
+        task.setStatus(
+                progress == 100
+                        ? PmTask.STATUS_DONE
+                        : progress > 0 ? PmTask.STATUS_IN_PROGRESS : PmTask.STATUS_TODO);
     }
 
     private void markAllItemsDone(PmTask task) {
@@ -459,12 +464,11 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     }
 
     private void grantRole(Long userId, String roleCode) {
-        SysRole role = roleMapper.selectOne(new LambdaQueryWrapper<SysRole>().eq(SysRole::getCode, roleCode));
+        SysRole role = roleMapper.selectByCode(roleCode);
         if (role == null) {
             throw new BizException("系统角色未初始化: " + roleCode);
         }
-        Long count = userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRole>()
-                .eq(SysUserRole::getUserId, userId).eq(SysUserRole::getRoleId, role.getId()));
+        Long count = userRoleMapper.countByUserIdAndRoleId(userId, role.getId());
         if (count == null || count == 0) {
             SysUserRole userRole = new SysUserRole();
             userRole.setUserId(userId);
@@ -474,8 +478,7 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
     }
 
     private void grantSection(Long userId, String sectionCode) {
-        Long count = userSectionMapper.selectCount(new LambdaQueryWrapper<SysUserSection>()
-                .eq(SysUserSection::getUserId, userId).eq(SysUserSection::getSectionCode, sectionCode));
+        Long count = userSectionMapper.countByUserIdAndSectionCode(userId, sectionCode);
         if (count == null || count == 0) {
             SysUserSection userSection = new SysUserSection();
             userSection.setUserId(userId);
@@ -502,9 +505,15 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         if (result.isEmpty()) {
             return;
         }
-        Map<Long, String> names = projectMapper.selectBatchIds(result.stream().map(TaskVO::getProjectId).distinct().toList())
-                .stream().collect(Collectors.toMap(com.nhyz.xsg.entity.po.PmProject::getId,
-                        com.nhyz.xsg.entity.po.PmProject::getName));
+        Map<Long, String> names =
+                projectMapper
+                        .selectBatchIds(
+                                result.stream().map(TaskVO::getProjectId).distinct().toList())
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        com.nhyz.xsg.entity.po.PmProject::getId,
+                                        com.nhyz.xsg.entity.po.PmProject::getName));
         result.forEach(vo -> vo.setProjectName(names.get(vo.getProjectId())));
     }
 
@@ -512,19 +521,37 @@ public class PmTaskServiceImpl extends ServiceImpl<PmTaskMapper, PmTask> impleme
         if (tasks == null || tasks.isEmpty()) {
             return List.of();
         }
-        List<Long> userIds = tasks.stream()
-                .flatMap(t -> java.util.stream.Stream.of(t.getAssigneeId(), t.getPublisherId()))
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> userMap = userIds.isEmpty() ? Map.of() : sysUserMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        return tasks.stream().map(task -> {
-            TaskVO vo = new TaskVO();
-            BeanUtils.copyProperties(task, vo);
-            SysUser assignee = task.getAssigneeId() == null ? null : userMap.get(task.getAssigneeId());
-            SysUser publisher = task.getPublisherId() == null ? null : userMap.get(task.getPublisherId());
-            vo.setAssigneeName(assignee == null ? null : assignee.getNickname());
-            vo.setPublisherName(publisher == null ? null : publisher.getNickname());
-            return vo;
-        }).toList();
+        List<Long> userIds =
+                tasks.stream()
+                        .flatMap(
+                                t ->
+                                        java.util.stream.Stream.of(
+                                                t.getAssigneeId(), t.getPublisherId()))
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> userMap =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(userIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return tasks.stream()
+                .map(
+                        task -> {
+                            TaskVO vo = new TaskVO();
+                            BeanUtils.copyProperties(task, vo);
+                            SysUser assignee =
+                                    task.getAssigneeId() == null
+                                            ? null
+                                            : userMap.get(task.getAssigneeId());
+                            SysUser publisher =
+                                    task.getPublisherId() == null
+                                            ? null
+                                            : userMap.get(task.getPublisherId());
+                            vo.setAssigneeName(assignee == null ? null : assignee.getNickname());
+                            vo.setPublisherName(publisher == null ? null : publisher.getNickname());
+                            return vo;
+                        })
+                .toList();
     }
 }

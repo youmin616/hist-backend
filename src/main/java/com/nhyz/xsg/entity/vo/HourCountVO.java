@@ -3,9 +3,7 @@ package com.nhyz.xsg.entity.vo;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-/**
- * 访问时段分布视图
- */
+/** 访问时段分布视图 */
 @Data
 @AllArgsConstructor
 public class HourCountVO {

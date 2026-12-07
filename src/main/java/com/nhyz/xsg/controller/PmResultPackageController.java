@@ -6,7 +6,9 @@ import com.nhyz.xsg.entity.po.PmResultPackage;
 import com.nhyz.xsg.entity.vo.ResultPackageVO;
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.service.business.PmResultPackageService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,9 +25,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 成果归档包接口（需登录）
- */
+/** 成果归档包接口（需登录） */
 @RestController
 @RequestMapping("/pm")
 @RequiredArgsConstructor
@@ -40,23 +40,20 @@ public class PmResultPackageController {
      */
     @OpLog(value = "生成成果归档包", module = "项目管理")
     @PostMapping("/project/{id}/package")
-    public R<ResultPackageVO> createPackage(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+    public R<ResultPackageVO> createPackage(
+            @PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         String title = body == null ? null : body.get("title");
         String remark = body == null ? null : body.get("remark");
         return R.ok(packageService.createPackage(id, title, remark));
     }
 
-    /**
-     * 项目归档包列表（GET /pm/package/list?projectId，需登录）
-     */
+    /** 项目归档包列表（GET /pm/package/list?projectId，需登录） */
     @GetMapping("/package/list")
     public R<List<ResultPackageVO>> list(Long projectId) {
         return R.ok(packageService.listByProject(projectId));
     }
 
-    /**
-     * 下载归档包（GET /pm/package/download/{id}，需登录）
-     */
+    /** 下载归档包（GET /pm/package/download/{id}，需登录） */
     @GetMapping("/package/download/{id}")
     public ResponseEntity<FileSystemResource> download(@PathVariable Long id) throws Exception {
         PmResultPackage record = packageService.getById(id);
@@ -70,8 +67,11 @@ public class PmResultPackageController {
         }
         String filename = record.getTitle() + ".zip";
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename*=UTF-8''" + java.net.URLEncoder.encode(filename, java.nio.charset.StandardCharsets.UTF_8))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename*=UTF-8''"
+                                + java.net.URLEncoder.encode(
+                                        filename, java.nio.charset.StandardCharsets.UTF_8))
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(new FileSystemResource(path));
     }

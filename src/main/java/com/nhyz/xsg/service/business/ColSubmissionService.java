@@ -12,28 +12,27 @@ import com.nhyz.xsg.entity.vo.SubmissionVO;
 
 import java.util.List;
 
-/**
- * 征集投稿服务接口: 公众投稿、后台审核、公开征集记录与捐赠人公示
- */
+/** 征集投稿服务接口: 公众投稿、后台审核、公开征集记录与捐赠人公示 */
 public interface ColSubmissionService extends IService<ColSubmission> {
 
     /**
      * 后台分页(含活动标题/附件数)
      *
-     * @param current      页码
-     * @param size         每页大小
-     * @param campaignId   征集活动ID(可空)
-     * @param status       状态过滤(可空)
+     * @param current 页码
+     * @param size 每页大小
+     * @param campaignId 征集活动ID(可空)
+     * @param status 状态过滤(可空)
      * @param materialType 资料类型过滤(可空)
      * @return 投稿分页 VO
      */
-    Page<SubmissionVO> pageQuery(long current, long size, Long campaignId, String status, String materialType);
+    Page<SubmissionVO> pageQuery(
+            long current, long size, Long campaignId, String status, String materialType);
 
     /**
      * 公开征集记录分页，仅查询审核通过的投稿并返回脱敏字段。
      *
-     * @param current    页码
-     * @param size       每页大小
+     * @param current 页码
+     * @param size 每页大小
      * @param campaignId 征集活动ID(可空)
      * @return 公开征集记录分页
      */
@@ -59,7 +58,7 @@ public interface ColSubmissionService extends IService<ColSubmission> {
     /**
      * 审核(仅 PENDING; APPROVED 自动入库 lib_material)
      *
-     * @param id  投稿ID
+     * @param id 投稿ID
      * @param dto 审核结果(APPROVED/REJECTED + 审核意见)
      * @throws BizException 状态非法、投稿不存在或非待审核状态时抛出
      */

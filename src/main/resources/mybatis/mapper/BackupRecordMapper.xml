@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.BackupRecordMapper">
+
+    <select id="selectAllOrderByIdDesc" resultType="com.nhyz.xsg.entity.po.BackupRecord">
+        SELECT *
+        FROM backup_record
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectExpired" resultType="com.nhyz.xsg.entity.po.BackupRecord">
+        SELECT *
+        FROM backup_record
+        WHERE backup_type = #{type}
+          AND create_time &lt; #{threshold}
+    </select>
+
+</mapper>

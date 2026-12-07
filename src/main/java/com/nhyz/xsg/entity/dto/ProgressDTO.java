@@ -3,11 +3,10 @@ package com.nhyz.xsg.entity.dto;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
-/**
- * 任务进度更新请求参数
- */
+/** 任务进度更新请求参数 */
 @Data
 public class ProgressDTO {
 

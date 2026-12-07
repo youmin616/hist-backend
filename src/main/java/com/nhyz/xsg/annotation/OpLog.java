@@ -6,9 +6,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * 操作日志注解: 标注在 Controller 方法上, 由 OpLogAspect 拦截并记录操作日志（sys_operation_log）。
- */
+/** 操作日志注解: 标注在 Controller 方法上, 由 OpLogAspect 拦截并记录操作日志（sys_operation_log）。 */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented

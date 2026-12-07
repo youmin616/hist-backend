@@ -4,13 +4,12 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 资料库(征集审核通过/AI采用时自动写入)
- */
+/** 资料库(征集审核通过/AI采用时自动写入) */
 @Data
 @TableName("lib_material")
 public class LibMaterial {
@@ -29,7 +28,8 @@ public class LibMaterial {
     private String description;
 
     /** 文件ID(sys_file)；编辑时显式传 null 表示移除附件（file_id） */
-    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
+    @com.baomidou.mybatisplus.annotation.TableField(
+            updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
     private Long fileId;
 
     /** 标签(逗号分隔)（tags） */
@@ -42,7 +42,8 @@ public class LibMaterial {
     private String edition;
 
     /** 校庆资料类型: VIDEO影像/DOC文稿/GUEST嘉宾/ACTIVITY活动/RETURN校友返校（anniversary_type） */
-    @com.baomidou.mybatisplus.annotation.TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
+    @com.baomidou.mybatisplus.annotation.TableField(
+            updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
     private String anniversaryType;
 
     /** 来源（source） */
@@ -61,6 +62,5 @@ public class LibMaterial {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

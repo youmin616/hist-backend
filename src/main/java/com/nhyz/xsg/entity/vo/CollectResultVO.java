@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * AI采集结果返回视图
- */
+/** AI采集结果返回视图 */
 @Data
 public class CollectResultVO {
 

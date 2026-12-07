@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 收资清单列表项视图(含板块、关联资料与内容状态)
- */
+/** 收资清单列表项视图(含板块、关联资料与内容状态) */
 @Data
 public class CollectItemVO {
 

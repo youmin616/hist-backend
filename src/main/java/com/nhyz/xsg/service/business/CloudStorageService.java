@@ -9,7 +9,7 @@ public interface CloudStorageService {
      * 上传一个本地文件，可供备份或资料镜像复用。
      *
      * @param file 本地实体文件
-     * @param key  云端对象键（使用 / 分隔，不允许 .. 路径段）
+     * @param key 云端对象键（使用 / 分隔，不允许 .. 路径段）
      * @return 上传状态、对象键与可读消息
      */
     CloudUploadResult put(Path file, String key);

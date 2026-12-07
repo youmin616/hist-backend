@@ -1,33 +1,30 @@
 package com.nhyz.xsg.service.entity.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.AiKeyword;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.AiKeywordMapper;
 import com.nhyz.xsg.service.entity.AiKeywordService;
+
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
 
-/**
- * AI 采集关键词实现: 关键词按板块隔离, 同板块同词去重, 供采集任务按板块取词检索。
- */
+/** AI 采集关键词实现: 关键词按板块隔离, 同板块同词去重, 供采集任务按板块取词检索。 */
 @Service
 public class AiKeywordServiceImpl extends ServiceImpl<AiKeywordMapper, AiKeyword>
         implements AiKeywordService {
 
     @Override
     public List<AiKeyword> listBySection(String sectionCode) {
-        return list(new LambdaQueryWrapper<AiKeyword>()
-                .eq(StringUtils.hasText(sectionCode), AiKeyword::getSectionCode, sectionCode)
-                .orderByAsc(AiKeyword::getId));
+        return baseMapper.selectBySection(StringUtils.hasText(sectionCode) ? sectionCode : null);
     }
 
     @Override
     public void createKeyword(AiKeyword keyword) {
-        if (!StringUtils.hasText(keyword.getSectionCode()) || !StringUtils.hasText(keyword.getKeyword())) {
+        if (!StringUtils.hasText(keyword.getSectionCode())
+                || !StringUtils.hasText(keyword.getKeyword())) {
             throw new BizException("板块编码和关键词不能为空");
         }
         keyword.setKeyword(keyword.getKeyword().trim());
@@ -35,9 +32,9 @@ public class AiKeywordServiceImpl extends ServiceImpl<AiKeywordMapper, AiKeyword
             throw new BizException("关键词不能超过30个字符");
         }
         // 同板块下关键词去重
-        Long dup = count(new LambdaQueryWrapper<AiKeyword>()
-                .eq(AiKeyword::getSectionCode, keyword.getSectionCode())
-                .eq(AiKeyword::getKeyword, keyword.getKeyword()));
+        Long dup =
+                baseMapper.countBySectionAndKeyword(
+                        keyword.getSectionCode(), keyword.getKeyword(), null);
         if (dup != null && dup > 0) {
             throw new BizException("该板块下关键词已存在");
         }
@@ -58,10 +55,7 @@ public class AiKeywordServiceImpl extends ServiceImpl<AiKeywordMapper, AiKeyword
             if (value.length() > 30) {
                 throw new BizException("关键词不能超过30个字符");
             }
-            Long duplicate = count(new LambdaQueryWrapper<AiKeyword>()
-                    .eq(AiKeyword::getSectionCode, exist.getSectionCode())
-                    .eq(AiKeyword::getKeyword, value)
-                    .ne(AiKeyword::getId, id));
+            Long duplicate = baseMapper.countBySectionAndKeyword(exist.getSectionCode(), value, id);
             if (duplicate != null && duplicate > 0) {
                 throw new BizException("该板块下关键词已存在");
             }

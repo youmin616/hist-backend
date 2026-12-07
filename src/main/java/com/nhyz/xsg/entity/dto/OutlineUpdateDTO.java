@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.dto;
 
 import lombok.Data;
 
-/**
- * 纲要内容编辑请求参数(仅 DRAFT 状态)
- */
+/** 纲要内容编辑请求参数(仅 DRAFT 状态) */
 @Data
 public class OutlineUpdateDTO {
 

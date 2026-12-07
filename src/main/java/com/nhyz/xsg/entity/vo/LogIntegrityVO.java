@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 操作日志完整性校验结果。
- */
+/** 操作日志完整性校验结果。 */
 @Data
 public class LogIntegrityVO {
 

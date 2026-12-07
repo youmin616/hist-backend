@@ -2,9 +2,12 @@ package com.nhyz.xsg.service.business.impl;
 
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.service.business.OcrService;
+
 import lombok.extern.slf4j.Slf4j;
+
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
+
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -19,10 +22,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * 离线 OCR 服务：支持常见图片、电子 PDF 与无文字层的扫描 PDF。
- * PDF 优先提取真实文字层；没有文字层时逐页渲染为图片，再调用 Tesseract 中文模型。
- */
+/** 离线 OCR 服务：支持常见图片、电子 PDF 与无文字层的扫描 PDF。 PDF 优先提取真实文字层；没有文字层时逐页渲染为图片，再调用 Tesseract 中文模型。 */
 @Slf4j
 @Service
 public class OcrServiceImpl implements OcrService {
@@ -42,7 +42,9 @@ public class OcrServiceImpl implements OcrService {
             synchronized (this) {
                 if (tesseract == null) {
                     try {
-                        Resource resource = resourceLoader.getResource("classpath:tessdata/chi_sim.traineddata");
+                        Resource resource =
+                                resourceLoader.getResource(
+                                        "classpath:tessdata/chi_sim.traineddata");
                         Path targetDir = Path.of(tessDataPath);
                         Files.createDirectories(targetDir);
                         Path target = targetDir.resolve("chi_sim.traineddata");
@@ -102,8 +104,11 @@ public class OcrServiceImpl implements OcrService {
             for (int page = 0; page < pages; page++) {
                 String text = doOcr(renderer.renderImageWithDPI(page, 220));
                 if (!text.isBlank()) {
-                    result.append("【第 ").append(page + 1).append(" 页】\n")
-                            .append(text.trim()).append('\n');
+                    result.append("【第 ")
+                            .append(page + 1)
+                            .append(" 页】\n")
+                            .append(text.trim())
+                            .append('\n');
                 }
             }
             if (document.getNumberOfPages() > MAX_SCAN_PAGES) {

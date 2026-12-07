@@ -2,9 +2,7 @@ package com.nhyz.xsg.exception;
 
 import lombok.Getter;
 
-/**
- * 业务异常
- */
+/** 业务异常 */
 @Getter
 public class BizException extends RuntimeException {
 

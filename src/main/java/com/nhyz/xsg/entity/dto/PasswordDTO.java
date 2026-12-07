@@ -2,11 +2,10 @@ package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+
 import lombok.Data;
 
-/**
- * 修改密码请求参数
- */
+/** 修改密码请求参数 */
 @Data
 public class PasswordDTO {
 

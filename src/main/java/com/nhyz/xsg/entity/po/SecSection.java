@@ -3,11 +3,10 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
-/**
- * 板块
- */
+/** 板块 */
 @Data
 @TableName("sec_section")
 public class SecSection {

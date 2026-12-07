@@ -6,16 +6,14 @@ import com.nhyz.xsg.entity.vo.BudgetFileVO;
 
 import java.util.List;
 
-/**
- * 项目预算归档文件接口
- */
+/** 项目预算归档文件接口 */
 public interface PmBudgetFileService extends IService<PmBudgetFile> {
 
     /**
      * 查询项目下的预算归档文件, 返回回填文件名/URL/上传时间的 VO
      *
      * @param projectId 项目ID
-     * @param itemId    预算项ID过滤, 可空(空表示整个项目)
+     * @param itemId 预算项ID过滤, 可空(空表示整个项目)
      * @return 归档文件 VO 列表, 按 id 倒序
      */
     List<BudgetFileVO> listByProject(Long projectId, Long itemId);

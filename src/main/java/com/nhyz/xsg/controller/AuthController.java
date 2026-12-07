@@ -2,18 +2,21 @@ package com.nhyz.xsg.controller;
 
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.dto.LoginDTO;
 import com.nhyz.xsg.entity.dto.PasswordDTO;
 import com.nhyz.xsg.entity.po.SysUser;
-import com.nhyz.xsg.service.entity.SysUserService;
 import com.nhyz.xsg.entity.vo.LoginVO;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.security.JwtUtil;
 import com.nhyz.xsg.security.LoginUser;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.security.UserDetailsServiceImpl;
+import com.nhyz.xsg.service.entity.SysUserService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,9 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 
-/**
- * 认证接口
- */
+/** 认证接口 */
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor

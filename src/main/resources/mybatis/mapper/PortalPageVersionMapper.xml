@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.PortalPageVersionMapper">
+
+    <select id="selectSummariesByPageId" resultType="com.nhyz.xsg.entity.po.PortalPageVersion">
+        SELECT id, page_id, version_no, page_status, action, remark, operator_id, create_time
+        FROM portal_page_version
+        WHERE page_id = #{pageId}
+        ORDER BY version_no DESC
+    </select>
+
+    <select id="selectLatestVersionNo" resultType="java.lang.Integer">
+        SELECT version_no
+        FROM portal_page_version
+        WHERE page_id = #{pageId}
+        ORDER BY version_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectAllOrdered" resultType="com.nhyz.xsg.entity.po.PortalPageVersion">
+        SELECT *
+        FROM portal_page_version
+        ORDER BY page_id ASC, version_no ASC
+    </select>
+</mapper>

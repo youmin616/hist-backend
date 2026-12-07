@@ -6,9 +6,7 @@ import com.nhyz.xsg.entity.po.SysRole;
 
 import java.util.List;
 
-/**
- * 角色管理接口
- */
+/** 角色管理接口 */
 public interface SysRoleService extends IService<SysRole> {
 
     /**
@@ -18,12 +16,15 @@ public interface SysRoleService extends IService<SysRole> {
      */
     List<SysRole> listEnabled();
 
+    /** 按唯一角色编码查询角色。 */
+    SysRole getByCode(String code);
+
     /**
      * 分页查询角色
      *
      * @param current 页码, 从 1 开始
-     * @param size    每页条数
-     * @param name    角色名称模糊匹配, 可空
+     * @param size 每页条数
+     * @param name 角色名称模糊匹配, 可空
      * @return 角色分页结果
      */
     Page<SysRole> pageQuery(long current, long size, String name);

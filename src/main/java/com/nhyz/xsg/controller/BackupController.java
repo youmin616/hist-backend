@@ -2,11 +2,13 @@ package com.nhyz.xsg.controller;
 
 import com.nhyz.xsg.annotation.OpLog;
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.entity.po.BackupRecord;
-import com.nhyz.xsg.service.business.BackupService;
+import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.business.BackupService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -24,9 +26,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * 数据备份运维(仅 ADMIN)
- */
+/** 数据备份运维(仅 ADMIN) */
 @RestController
 @RequestMapping("/backup")
 @RequiredArgsConstructor
@@ -45,9 +45,7 @@ public class BackupController {
         return R.ok(backupService.doBackup(BackupRecord.TYPE_MANUAL));
     }
 
-    /**
-     * 查询备份记录列表（GET /backup/list，需登录且仅 ADMIN）
-     */
+    /** 查询备份记录列表（GET /backup/list，需登录且仅 ADMIN） */
     @GetMapping("/list")
     public R<List<BackupRecord>> list() {
         requireAdmin();
@@ -63,12 +61,12 @@ public class BackupController {
         requireAdmin();
         BackupRecord record = backupService.getById(id);
         File file = backupService.resolveFile(id);
-        String encoded = URLEncoder.encode(record.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
+        String encoded =
+                URLEncoder.encode(record.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(file.length())
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename*=UTF-8''" + encoded)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
                 .body(new FileSystemResource(file));
     }
 

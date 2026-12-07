@@ -2,9 +2,7 @@ package com.nhyz.xsg.entity.vo;
 
 import lombok.Data;
 
-/**
- * 捐赠人公示项视图
- */
+/** 捐赠人公示项视图 */
 @Data
 public class DonorVO {
 

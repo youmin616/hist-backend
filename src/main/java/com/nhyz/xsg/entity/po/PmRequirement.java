@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 意向需求存档
- */
+/** 意向需求存档 */
 @Data
 @TableName("pm_requirement")
 public class PmRequirement {
 
     /** 状态: 待评估 / 已采纳 / 已归档 */
     public static final String STATUS_NEW = "NEW";
+
     public static final String STATUS_ADOPTED = "ADOPTED";
     public static final String STATUS_ARCHIVED = "ARCHIVED";
 
@@ -49,6 +49,5 @@ public class PmRequirement {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

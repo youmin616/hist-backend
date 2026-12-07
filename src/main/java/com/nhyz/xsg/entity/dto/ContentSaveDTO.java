@@ -1,13 +1,12 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 内容创建请求参数
- */
+/** 内容创建请求参数 */
 @Data
 public class ContentSaveDTO {
 

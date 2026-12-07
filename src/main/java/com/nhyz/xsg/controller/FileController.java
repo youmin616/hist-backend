@@ -6,10 +6,11 @@ import com.nhyz.xsg.common.api.PageResult;
 import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.service.entity.SysFileService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,9 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 文件上传与查询
- */
+/** 文件上传与查询 */
 @RestController
 @RequiredArgsConstructor
 public class FileController {
@@ -32,8 +31,9 @@ public class FileController {
      */
     @PostMapping("/file/upload")
     @OpLog(value = "上传文件", module = "文件管理")
-    public R<Map<String, Object>> upload(@RequestParam("file") MultipartFile file,
-                                         @RequestParam(required = false) String bizType) {
+    public R<Map<String, Object>> upload(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false) String bizType) {
         SysFile sysFile = fileService.upload(file, bizType);
         Map<String, Object> result = new HashMap<>();
         result.put("fileId", sysFile.getId());
@@ -46,8 +46,9 @@ public class FileController {
      * 查看已上传文件的归档记录。
      */
     @GetMapping("/system/file/page")
-    public R<PageResult<SysFile>> page(@RequestParam(defaultValue = "1") long current,
-                                       @RequestParam(defaultValue = "10") long size) {
+    public R<PageResult<SysFile>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size) {
         Page<SysFile> page = fileService.pageQuery(current, size);
         return R.ok(PageResult.of(page));
     }

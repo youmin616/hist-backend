@@ -1,11 +1,10 @@
 package com.nhyz.xsg.entity.dto;
 
 import jakarta.validation.constraints.NotNull;
+
 import lombok.Data;
 
-/**
- * 预算费用使用登记请求参数
- */
+/** 预算费用使用登记请求参数 */
 @Data
 public class BudgetUseDTO {
 

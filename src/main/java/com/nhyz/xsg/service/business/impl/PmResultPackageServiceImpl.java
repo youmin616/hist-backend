@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nhyz.xsg.entity.po.LibMaterial;
@@ -35,8 +34,10 @@ import com.nhyz.xsg.mapper.SysFileMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.PmResultPackageService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,8 +63,8 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * 成果归档包服务实现。
- * <p>归档包含项目预算及附件、纲要版本/评审/事件及附件、收资清单、资料及实体文件、
- * 门户当前与历史 JSON；所有 ZIP 路径统一净化并处理重名，缺件不会中断整包生成。</p>
+ *
+ * <p>归档包含项目预算及附件、纲要版本/评审/事件及附件、收资清单、资料及实体文件、 门户当前与历史 JSON；所有 ZIP 路径统一净化并处理重名，缺件不会中断整包生成。
  */
 @Slf4j
 @Service
@@ -101,12 +102,16 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
             throw new BizException("项目不存在");
         }
         accessService.requireMember(projectId);
-        String safeTitle = (title == null || title.isBlank())
-                ? project.getName() + "-成果归档包" : title.trim();
+        String safeTitle =
+                (title == null || title.isBlank()) ? project.getName() + "-成果归档包" : title.trim();
         try {
             Path dir = Path.of(PACKAGE_DIR, String.valueOf(projectId));
             Files.createDirectories(dir);
-            String fileName = "result_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".zip";
+            String fileName =
+                    "result_"
+                            + LocalDateTime.now()
+                                    .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                            + ".zip";
             Path zipPath = dir.resolve(fileName);
             writeZip(project, zipPath);
 
@@ -129,10 +134,7 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
     @Override
     public List<ResultPackageVO> listByProject(Long projectId) {
         accessService.requireMember(projectId);
-        return list(new LambdaQueryWrapper<PmResultPackage>()
-                        .eq(PmResultPackage::getProjectId, projectId)
-                        .orderByDesc(PmResultPackage::getId))
-                .stream().map(this::toVO).toList();
+        return baseMapper.selectByProjectId(projectId).stream().map(this::toVO).toList();
     }
 
     /** 将项目成果及全库展示配置写入 ZIP 文件。 */
@@ -141,12 +143,25 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
         PackageStats stats = new PackageStats();
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath))) {
             ArchiveWriter archive = new ArchiveWriter(zos);
-            archive.text("项目信息.txt",
-                    "项目名称: " + project.getName() + "\n"
-                            + "项目简介: " + nullToEmpty(project.getIntro()) + "\n"
-                            + "项目周期: " + project.getStartDate() + " 至 " + project.getEndDate() + "\n"
-                            + "项目状态: " + project.getStatus() + "\n"
-                            + "预算总额: " + project.getBudgetTotal() + "\n");
+            archive.text(
+                    "项目信息.txt",
+                    "项目名称: "
+                            + project.getName()
+                            + "\n"
+                            + "项目简介: "
+                            + nullToEmpty(project.getIntro())
+                            + "\n"
+                            + "项目周期: "
+                            + project.getStartDate()
+                            + " 至 "
+                            + project.getEndDate()
+                            + "\n"
+                            + "项目状态: "
+                            + project.getStatus()
+                            + "\n"
+                            + "预算总额: "
+                            + project.getBudgetTotal()
+                            + "\n");
 
             writeBudgets(projectId, archive, stats);
             writeCollectItems(projectId, archive, stats);
@@ -154,107 +169,213 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
             writeMaterials(archive, stats);
             writePortalPages(archive, stats);
 
-            archive.text("缺失文件清单.txt", archive.missing.isEmpty()
-                    ? "无缺失文件。\n" : String.join("\n", archive.missing) + "\n");
+            archive.text(
+                    "缺失文件清单.txt",
+                    archive.missing.isEmpty()
+                            ? "无缺失文件。\n"
+                            : String.join("\n", archive.missing) + "\n");
             String summary = stats.summary(archive.missing.size());
             archive.text(SUMMARY_ENTRY, summary + "\n\n" + DEFAULT_SUMMARY + "\n");
         }
     }
 
-    private void writeBudgets(Long projectId, ArchiveWriter archive, PackageStats stats) throws IOException {
-        List<PmBudgetItem> budgets = budgetItemMapper.selectList(
-                new LambdaQueryWrapper<PmBudgetItem>().eq(PmBudgetItem::getProjectId, projectId));
+    private void writeBudgets(Long projectId, ArchiveWriter archive, PackageStats stats)
+            throws IOException {
+        List<PmBudgetItem> budgets = budgetItemMapper.selectByProjectId(projectId);
         stats.budgetCount = budgets.size();
-        archive.csv("预算科目.csv", "科目ID,科目名称,父级ID,预算额,已用,预留,审核状态,审核意见,用途\n" + budgets.stream()
-                .map(b -> b.getId() + "," + csv(b.getItemName()) + "," + nullToEmpty(b.getParentId()) + ","
-                        + nullToEmpty(b.getAmount()) + "," + nullToEmpty(b.getUsedAmount()) + ","
-                        + nullToEmpty(b.getReservedAmount()) + "," + csv(b.getReviewStatus()) + ","
-                        + csv(b.getReviewRemark()) + "," + csv(b.getPurpose()))
-                .collect(Collectors.joining("\n")));
+        archive.csv(
+                "预算科目.csv",
+                "科目ID,科目名称,父级ID,预算额,已用,预留,审核状态,审核意见,用途\n"
+                        + budgets.stream()
+                                .map(
+                                        b ->
+                                                b.getId()
+                                                        + ","
+                                                        + csv(b.getItemName())
+                                                        + ","
+                                                        + nullToEmpty(b.getParentId())
+                                                        + ","
+                                                        + nullToEmpty(b.getAmount())
+                                                        + ","
+                                                        + nullToEmpty(b.getUsedAmount())
+                                                        + ","
+                                                        + nullToEmpty(b.getReservedAmount())
+                                                        + ","
+                                                        + csv(b.getReviewStatus())
+                                                        + ","
+                                                        + csv(b.getReviewRemark())
+                                                        + ","
+                                                        + csv(b.getPurpose()))
+                                .collect(Collectors.joining("\n")));
 
-        List<PmBudgetFile> budgetFiles = budgetFileMapper.selectList(
-                new LambdaQueryWrapper<PmBudgetFile>().eq(PmBudgetFile::getProjectId, projectId));
-        Map<Long, PmBudgetItem> itemMap = budgets.stream()
-                .collect(Collectors.toMap(PmBudgetItem::getId, Function.identity()));
-        Map<Long, SysFile> fileMap = loadFiles(budgetFiles.stream().map(PmBudgetFile::getFileId).toList());
+        List<PmBudgetFile> budgetFiles = budgetFileMapper.selectByProjectId(projectId);
+        Map<Long, PmBudgetItem> itemMap =
+                budgets.stream()
+                        .collect(Collectors.toMap(PmBudgetItem::getId, Function.identity()));
+        Map<Long, SysFile> fileMap =
+                loadFiles(budgetFiles.stream().map(PmBudgetFile::getFileId).toList());
         List<String> attachmentRows = new ArrayList<>();
         for (PmBudgetFile relation : budgetFiles) {
             SysFile file = fileMap.get(relation.getFileId());
-            PmBudgetItem item = relation.getItemId() == null ? null : itemMap.get(relation.getItemId());
-            String itemName = item == null ? "未关联科目" : relation.getItemId() + "_" + item.getItemName();
-            String entryName = "预算附件/" + itemName + "/" + nullToEmpty(relation.getFileKind())
-                    + "/" + originalName(file, relation.getFileId());
-            boolean written = archive.file(entryName, file,
-                    "预算附件关联ID=" + relation.getId() + "，文件ID=" + relation.getFileId());
+            PmBudgetItem item =
+                    relation.getItemId() == null ? null : itemMap.get(relation.getItemId());
+            String itemName =
+                    item == null ? "未关联科目" : relation.getItemId() + "_" + item.getItemName();
+            String entryName =
+                    "预算附件/"
+                            + itemName
+                            + "/"
+                            + nullToEmpty(relation.getFileKind())
+                            + "/"
+                            + originalName(file, relation.getFileId());
+            boolean written =
+                    archive.file(
+                            entryName,
+                            file,
+                            "预算附件关联ID=" + relation.getId() + "，文件ID=" + relation.getFileId());
             if (written) {
                 stats.budgetFileCount++;
             }
-            attachmentRows.add(relation.getId() + "," + nullToEmpty(relation.getItemId()) + ","
-                    + csv(item == null ? null : item.getItemName()) + "," + csv(relation.getFileKind()) + ","
-                    + relation.getFileId() + "," + csv(file == null ? null : file.getOriginalName()) + ","
-                    + (written ? "已归档" : "缺失"));
+            attachmentRows.add(
+                    relation.getId()
+                            + ","
+                            + nullToEmpty(relation.getItemId())
+                            + ","
+                            + csv(item == null ? null : item.getItemName())
+                            + ","
+                            + csv(relation.getFileKind())
+                            + ","
+                            + relation.getFileId()
+                            + ","
+                            + csv(file == null ? null : file.getOriginalName())
+                            + ","
+                            + (written ? "已归档" : "缺失"));
         }
-        archive.csv("预算附件清单.csv", "关联ID,科目ID,科目名称,文件类型,文件ID,原文件名,归档状态\n"
-                + String.join("\n", attachmentRows));
+        archive.csv(
+                "预算附件清单.csv",
+                "关联ID,科目ID,科目名称,文件类型,文件ID,原文件名,归档状态\n" + String.join("\n", attachmentRows));
     }
 
-    private void writeCollectItems(Long projectId, ArchiveWriter archive, PackageStats stats) throws IOException {
-        List<PmCollectItem> collectItems = collectItemMapper.selectList(
-                new LambdaQueryWrapper<PmCollectItem>().eq(PmCollectItem::getProjectId, projectId));
+    private void writeCollectItems(Long projectId, ArchiveWriter archive, PackageStats stats)
+            throws IOException {
+        List<PmCollectItem> collectItems = collectItemMapper.selectByProjectId(projectId);
         stats.collectCount = collectItems.size();
-        archive.csv("收资清单.csv", "收资项ID,收资项,板块,必收,状态,备注\n" + collectItems.stream()
-                .map(c -> c.getId() + "," + csv(c.getItemName()) + "," + csv(c.getSectionCode()) + ","
-                        + (c.getRequired() != null && c.getRequired() == 1 ? "必收" : "选收") + ","
-                        + csv(c.getStatus()) + "," + csv(c.getRemark()))
-                .collect(Collectors.joining("\n")));
+        archive.csv(
+                "收资清单.csv",
+                "收资项ID,收资项,板块,必收,状态,备注\n"
+                        + collectItems.stream()
+                                .map(
+                                        c ->
+                                                c.getId()
+                                                        + ","
+                                                        + csv(c.getItemName())
+                                                        + ","
+                                                        + csv(c.getSectionCode())
+                                                        + ","
+                                                        + (c.getRequired() != null
+                                                                        && c.getRequired() == 1
+                                                                ? "必收"
+                                                                : "选收")
+                                                        + ","
+                                                        + csv(c.getStatus())
+                                                        + ","
+                                                        + csv(c.getRemark()))
+                                .collect(Collectors.joining("\n")));
     }
 
-    private void writeOutlines(Long projectId, ArchiveWriter archive, PackageStats stats) throws IOException {
-        List<PmOutlineDoc> outlines = outlineDocMapper.selectList(
-                new LambdaQueryWrapper<PmOutlineDoc>().eq(PmOutlineDoc::getProjectId, projectId)
-                        .orderByAsc(PmOutlineDoc::getDocType).orderByDesc(PmOutlineDoc::getVersionNo));
+    private void writeOutlines(Long projectId, ArchiveWriter archive, PackageStats stats)
+            throws IOException {
+        List<PmOutlineDoc> outlines = outlineDocMapper.selectByProjectId(projectId);
         stats.outlineCount = outlines.size();
         StringBuilder outlineText = new StringBuilder();
         for (PmOutlineDoc doc : outlines) {
-            outlineText.append("========== ").append(doc.getDocType()).append(" V").append(doc.getVersionNo())
-                    .append(" ").append(doc.getTitle()).append("（").append(doc.getStatus()).append("） ==========\n")
-                    .append("版本备注: ").append(nullToEmpty(doc.getRemark())).append("\n")
-                    .append(nullToEmpty(doc.getContent())).append("\n\n");
+            outlineText
+                    .append("========== ")
+                    .append(doc.getDocType())
+                    .append(" V")
+                    .append(doc.getVersionNo())
+                    .append(" ")
+                    .append(doc.getTitle())
+                    .append("（")
+                    .append(doc.getStatus())
+                    .append("） ==========\n")
+                    .append("版本备注: ")
+                    .append(nullToEmpty(doc.getRemark()))
+                    .append("\n")
+                    .append(nullToEmpty(doc.getContent()))
+                    .append("\n\n");
         }
         archive.text("纲要版本.txt", outlineText.toString());
 
         List<Long> outlineIds = outlines.stream().map(PmOutlineDoc::getId).toList();
-        List<PmOutlineReview> reviews = outlineIds.isEmpty() ? List.of()
-                : outlineReviewMapper.selectList(new LambdaQueryWrapper<PmOutlineReview>()
-                        .in(PmOutlineReview::getOutlineId, outlineIds).orderByAsc(PmOutlineReview::getId));
+        List<PmOutlineReview> reviews =
+                outlineIds.isEmpty()
+                        ? List.of()
+                        : outlineReviewMapper.selectByOutlineIds(outlineIds);
         stats.reviewCount = reviews.size();
-        archive.csv("纲要评审.csv", "评审ID,纲要版本ID,评审人ID,结论,评审意见,评审时间\n" + reviews.stream()
-                .map(r -> r.getId() + "," + r.getOutlineId() + "," + nullToEmpty(r.getReviewerId()) + ","
-                        + csv(r.getResult()) + "," + csv(r.getOpinion()) + "," + nullToEmpty(r.getCreateTime()))
-                .collect(Collectors.joining("\n")));
+        archive.csv(
+                "纲要评审.csv",
+                "评审ID,纲要版本ID,评审人ID,结论,评审意见,评审时间\n"
+                        + reviews.stream()
+                                .map(
+                                        r ->
+                                                r.getId()
+                                                        + ","
+                                                        + r.getOutlineId()
+                                                        + ","
+                                                        + nullToEmpty(r.getReviewerId())
+                                                        + ","
+                                                        + csv(r.getResult())
+                                                        + ","
+                                                        + csv(r.getOpinion())
+                                                        + ","
+                                                        + nullToEmpty(r.getCreateTime()))
+                                .collect(Collectors.joining("\n")));
 
-        List<PmOutlineEvent> events = outlineEventMapper.selectList(new LambdaQueryWrapper<PmOutlineEvent>()
-                .eq(PmOutlineEvent::getProjectId, projectId).orderByAsc(PmOutlineEvent::getId));
+        List<PmOutlineEvent> events = outlineEventMapper.selectByProjectId(projectId);
         stats.eventCount = events.size();
-        archive.csv("纲要事件.csv", "事件ID,纲要版本ID,事件类型,标题,详情,操作人ID,操作时间\n" + events.stream()
-                .map(e -> e.getId() + "," + e.getOutlineId() + "," + csv(e.getEventType()) + ","
-                        + csv(e.getTitle()) + "," + csv(e.getDescription()) + ","
-                        + nullToEmpty(e.getOperatorId()) + "," + nullToEmpty(e.getCreateTime()))
-                .collect(Collectors.joining("\n")));
+        archive.csv(
+                "纲要事件.csv",
+                "事件ID,纲要版本ID,事件类型,标题,详情,操作人ID,操作时间\n"
+                        + events.stream()
+                                .map(
+                                        e ->
+                                                e.getId()
+                                                        + ","
+                                                        + e.getOutlineId()
+                                                        + ","
+                                                        + csv(e.getEventType())
+                                                        + ","
+                                                        + csv(e.getTitle())
+                                                        + ","
+                                                        + csv(e.getDescription())
+                                                        + ","
+                                                        + nullToEmpty(e.getOperatorId())
+                                                        + ","
+                                                        + nullToEmpty(e.getCreateTime()))
+                                .collect(Collectors.joining("\n")));
 
-        List<PmOutlineFile> outlineFiles = outlineIds.isEmpty() ? List.of()
-                : outlineFileMapper.selectList(new LambdaQueryWrapper<PmOutlineFile>()
-                        .in(PmOutlineFile::getOutlineId, outlineIds).orderByAsc(PmOutlineFile::getId));
-        Map<Long, PmOutlineDoc> docMap = outlines.stream()
-                .collect(Collectors.toMap(PmOutlineDoc::getId, Function.identity()));
-        Map<Long, SysFile> fileMap = loadFiles(outlineFiles.stream().map(PmOutlineFile::getFileId).toList());
+        List<PmOutlineFile> outlineFiles =
+                outlineIds.isEmpty() ? List.of() : outlineFileMapper.selectByOutlineIds(outlineIds);
+        Map<Long, PmOutlineDoc> docMap =
+                outlines.stream()
+                        .collect(Collectors.toMap(PmOutlineDoc::getId, Function.identity()));
+        Map<Long, SysFile> fileMap =
+                loadFiles(outlineFiles.stream().map(PmOutlineFile::getFileId).toList());
         for (PmOutlineFile relation : outlineFiles) {
             SysFile file = fileMap.get(relation.getFileId());
             PmOutlineDoc doc = docMap.get(relation.getOutlineId());
             String version = doc == null ? "未知版本" : doc.getDocType() + "_V" + doc.getVersionNo();
-            boolean written = archive.file("纲要附件/" + version + "/" + relation.getFileKind() + "/"
-                            + originalName(file, relation.getFileId()), file,
-                    "纲要附件关联ID=" + relation.getId() + "，文件ID=" + relation.getFileId());
+            boolean written =
+                    archive.file(
+                            "纲要附件/"
+                                    + version
+                                    + "/"
+                                    + relation.getFileKind()
+                                    + "/"
+                                    + originalName(file, relation.getFileId()),
+                            file,
+                            "纲要附件关联ID=" + relation.getId() + "，文件ID=" + relation.getFileId());
             if (written) {
                 stats.outlineFileCount++;
             }
@@ -264,19 +385,49 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
     private void writeMaterials(ArchiveWriter archive, PackageStats stats) throws IOException {
         List<LibMaterial> materials = libMaterialMapper.selectList(null);
         stats.materialCount = materials.size();
-        archive.csv("资料清单.csv", "资料ID,标题,分类,届别,年份,标签,描述,来源,来源类型,文件ID\n" + materials.stream()
-                .map(m -> m.getId() + "," + csv(m.getTitle()) + "," + csv(m.getCategory()) + ","
-                        + csv(m.getEdition()) + "," + csv(m.getYear()) + "," + csv(m.getTags()) + ","
-                        + csv(m.getDescription()) + "," + csv(m.getSource()) + "," + csv(m.getSourceType()) + ","
-                        + nullToEmpty(m.getFileId()))
-                .collect(Collectors.joining("\n")));
+        archive.csv(
+                "资料清单.csv",
+                "资料ID,标题,分类,届别,年份,标签,描述,来源,来源类型,文件ID\n"
+                        + materials.stream()
+                                .map(
+                                        m ->
+                                                m.getId()
+                                                        + ","
+                                                        + csv(m.getTitle())
+                                                        + ","
+                                                        + csv(m.getCategory())
+                                                        + ","
+                                                        + csv(m.getEdition())
+                                                        + ","
+                                                        + csv(m.getYear())
+                                                        + ","
+                                                        + csv(m.getTags())
+                                                        + ","
+                                                        + csv(m.getDescription())
+                                                        + ","
+                                                        + csv(m.getSource())
+                                                        + ","
+                                                        + csv(m.getSourceType())
+                                                        + ","
+                                                        + nullToEmpty(m.getFileId()))
+                                .collect(Collectors.joining("\n")));
 
-        Map<Long, SysFile> fileMap = loadFiles(materials.stream().map(LibMaterial::getFileId).toList());
+        Map<Long, SysFile> fileMap =
+                loadFiles(materials.stream().map(LibMaterial::getFileId).toList());
         for (LibMaterial material : materials) {
             SysFile file = fileMap.get(material.getFileId());
-            boolean written = archive.file("资料文件/" + material.getCategory() + "/" + material.getId() + "_"
-                            + material.getTitle() + "/" + originalName(file, material.getFileId()), file,
-                    "资料ID=" + material.getId() + "，文件ID=" + material.getFileId());
+            boolean written =
+                    archive.file(
+                            "资料文件/"
+                                    + material.getCategory()
+                                    + "/"
+                                    + material.getId()
+                                    + "_"
+                                    + material.getTitle()
+                                    + "/"
+                                    + originalName(file, material.getFileId()),
+                            file,
+                            "资料ID=" + material.getId() + "，文件ID=" + material.getFileId());
             if (written) {
                 stats.materialFileCount++;
             }
@@ -285,8 +436,7 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
 
     private void writePortalPages(ArchiveWriter archive, PackageStats stats) throws IOException {
         Set<String> localFileUrls = new HashSet<>();
-        List<PortalPage> pages = portalPageMapper.selectList(
-                new LambdaQueryWrapper<PortalPage>().orderByAsc(PortalPage::getId));
+        List<PortalPage> pages = portalPageMapper.selectAllOrdered();
         stats.portalPageCount = pages.size();
         for (PortalPage page : pages) {
             collectLocalFileUrls(page.getBlocksJson(), localFileUrls);
@@ -301,12 +451,11 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
             json.put("creatorId", page.getCreatorId());
             json.put("createTime", page.getCreateTime());
             json.put("updateTime", page.getUpdateTime());
-            archive.json("门户页面/当前/portal_page_" + page.getId() + "_" + page.getName() + ".json", json);
+            archive.json(
+                    "门户页面/当前/portal_page_" + page.getId() + "_" + page.getName() + ".json", json);
         }
 
-        List<PortalPageVersion> versions = portalPageVersionMapper.selectList(
-                new LambdaQueryWrapper<PortalPageVersion>().orderByAsc(PortalPageVersion::getPageId)
-                        .orderByAsc(PortalPageVersion::getVersionNo));
+        List<PortalPageVersion> versions = portalPageVersionMapper.selectAllOrdered();
         stats.portalVersionCount = versions.size();
         for (PortalPageVersion version : versions) {
             collectLocalFileUrls(version.getBlocksJson(), localFileUrls);
@@ -321,17 +470,27 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
             json.put("deviceConfig", jsonValue(version.getDeviceConfigJson()));
             json.put("operatorId", version.getOperatorId());
             json.put("createTime", version.getCreateTime());
-            archive.json("门户页面/历史/portal_page_version_" + version.getPageId() + "_V"
-                    + version.getVersionNo() + ".json", json);
+            archive.json(
+                    "门户页面/历史/portal_page_version_"
+                            + version.getPageId()
+                            + "_V"
+                            + version.getVersionNo()
+                            + ".json",
+                    json);
         }
 
         // 页面引用的图片、视频等本地上传文件随页面 JSON 一起备份，外部链接不下载。
         if (!localFileUrls.isEmpty()) {
-            List<SysFile> files = sysFileMapper.selectList(new LambdaQueryWrapper<SysFile>()
-                    .in(SysFile::getFileUrl, localFileUrls));
+            List<SysFile> files = sysFileMapper.selectByFileUrls(localFileUrls);
             for (SysFile file : files) {
-                boolean written = archive.file("门户页面/页面文件/" + file.getId() + "_"
-                        + originalName(file, file.getId()), file, "可视化页面文件ID=" + file.getId());
+                boolean written =
+                        archive.file(
+                                "门户页面/页面文件/"
+                                        + file.getId()
+                                        + "_"
+                                        + originalName(file, file.getId()),
+                                file,
+                                "可视化页面文件ID=" + file.getId());
                 if (written) {
                     stats.portalFileCount++;
                 }
@@ -356,7 +515,8 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
         }
     }
 
-    private void collectLocalFileUrls(com.fasterxml.jackson.databind.JsonNode node, Set<String> result) {
+    private void collectLocalFileUrls(
+            com.fasterxml.jackson.databind.JsonNode node, Set<String> result) {
         if (node == null) {
             return;
         }
@@ -381,7 +541,10 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
     }
 
     private Map<Long, SysFile> loadFiles(Collection<Long> fileIds) {
-        List<Long> ids = fileIds == null ? List.of() : fileIds.stream().filter(id -> id != null).distinct().toList();
+        List<Long> ids =
+                fileIds == null
+                        ? List.of()
+                        : fileIds.stream().filter(id -> id != null).distinct().toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -456,7 +619,8 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
         }
 
         private void text(String entryName, String content) throws IOException {
-            writeBytes(entryName, (content == null ? "" : content).getBytes(StandardCharsets.UTF_8));
+            writeBytes(
+                    entryName, (content == null ? "" : content).getBytes(StandardCharsets.UTF_8));
         }
 
         private void csv(String entryName, String content) throws IOException {
@@ -470,7 +634,9 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
         }
 
         private void json(String entryName, Object value) throws IOException {
-            text(entryName, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value));
+            text(
+                    entryName,
+                    objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value));
         }
 
         private boolean file(String entryName, SysFile file, String owner) {
@@ -498,8 +664,13 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
                 } catch (Exception ignored) {
                     // 保留原始读取异常，继续归档其他文件。
                 }
-                missing.add(owner + "，文件=" + nullToEmpty(file.getOriginalName()) + "：读取失败（"
-                        + e.getClass().getSimpleName() + "）");
+                missing.add(
+                        owner
+                                + "，文件="
+                                + nullToEmpty(file.getOriginalName())
+                                + "：读取失败（"
+                                + e.getClass().getSimpleName()
+                                + "）");
                 return false;
             }
         }
@@ -561,12 +732,34 @@ public class PmResultPackageServiceImpl extends ServiceImpl<PmResultPackageMappe
         private int portalFileCount;
 
         private String summary(int missingCount) {
-            return "预算科目 " + budgetCount + " 项、预算附件 " + budgetFileCount + " 个；"
-                    + "纲要版本 " + outlineCount + " 个、评审 " + reviewCount + " 条、事件 " + eventCount
-                    + " 条、纲要附件 " + outlineFileCount + " 个；收资项 " + collectCount + " 项；资料 "
-                    + materialCount + " 项、资料实体文件 " + materialFileCount + " 个；门户当前页面 "
-                    + portalPageCount + " 个、历史版本 " + portalVersionCount + " 个、页面实体文件 "
-                    + portalFileCount + " 个；缺失文件 " + missingCount + " 个。";
+            return "预算科目 "
+                    + budgetCount
+                    + " 项、预算附件 "
+                    + budgetFileCount
+                    + " 个；"
+                    + "纲要版本 "
+                    + outlineCount
+                    + " 个、评审 "
+                    + reviewCount
+                    + " 条、事件 "
+                    + eventCount
+                    + " 条、纲要附件 "
+                    + outlineFileCount
+                    + " 个；收资项 "
+                    + collectCount
+                    + " 项；资料 "
+                    + materialCount
+                    + " 项、资料实体文件 "
+                    + materialFileCount
+                    + " 个；门户当前页面 "
+                    + portalPageCount
+                    + " 个、历史版本 "
+                    + portalVersionCount
+                    + " 个、页面实体文件 "
+                    + portalFileCount
+                    + " 个；缺失文件 "
+                    + missingCount
+                    + " 个。";
         }
     }
 }

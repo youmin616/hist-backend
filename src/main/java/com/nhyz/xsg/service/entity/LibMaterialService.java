@@ -8,25 +8,29 @@ import com.nhyz.xsg.entity.vo.LibMaterialVO;
 
 import java.util.List;
 
-/**
- * 资料库素材管理接口
- */
+/** 资料库素材管理接口 */
 public interface LibMaterialService extends IService<LibMaterial> {
 
     /**
      * 分页查询资料, 返回回填文件URL的 VO
      *
-     * @param current    页码, 从 1 开始
-     * @param size       每页条数
-     * @param category   分类精确匹配, 可空
-     * @param title      标题模糊匹配, 可空
-     * @param year       年份精确匹配, 可空
+     * @param current 页码, 从 1 开始
+     * @param size 每页条数
+     * @param category 分类精确匹配, 可空
+     * @param title 标题模糊匹配, 可空
+     * @param year 年份精确匹配, 可空
      * @param sourceType 来源类型精确匹配(人工上传/AI采集), 可空
      * @param anniversaryType 校庆资料类型，可空
      * @return 资料 VO 分页结果, 按 id 倒序
      */
-    Page<LibMaterialVO> pageQuery(long current, long size, String category, String title,
-                                  String year, String sourceType, String anniversaryType);
+    Page<LibMaterialVO> pageQuery(
+            long current,
+            long size,
+            String category,
+            String title,
+            String year,
+            String sourceType,
+            String anniversaryType);
 
     /**
      * 按分类统计资料数量, 按数量倒序

@@ -8,7 +8,9 @@ import com.nhyz.xsg.entity.po.PmProject;
 import com.nhyz.xsg.entity.vo.ProjectOverviewVO;
 import com.nhyz.xsg.entity.vo.ProjectPageVO;
 import com.nhyz.xsg.service.business.PmProjectService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,9 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/**
- * 项目立项管理(多项目制): 各子模块数据按 project_id 隔离
- */
+/** 项目立项管理(多项目制): 各子模块数据按 project_id 隔离 */
 @RestController
 @RequestMapping("/pm/project")
 @RequiredArgsConstructor
@@ -36,10 +36,11 @@ public class PmProjectController {
      * 参数 name/status 可空；每条记录附任务总数/完成数、预算已用合计。
      */
     @GetMapping("/page")
-    public R<PageResult<ProjectPageVO>> page(@RequestParam(defaultValue = "1") long current,
-                                             @RequestParam(defaultValue = "10") long size,
-                                             @RequestParam(required = false) String name,
-                                             @RequestParam(required = false) String status) {
+    public R<PageResult<ProjectPageVO>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String status) {
         Page<ProjectPageVO> page = projectService.pageQuery(current, size, name, status);
         return R.ok(PageResult.of(page));
     }
@@ -53,9 +54,7 @@ public class PmProjectController {
         return R.ok(projectService.current());
     }
 
-    /**
-     * 项目详情（GET /pm/project/{id}，需登录）
-     */
+    /** 项目详情（GET /pm/project/{id}，需登录） */
     @GetMapping("/{id}")
     public R<PmProject> detail(@PathVariable Long id) {
         return R.ok(projectService.detail(id));

@@ -9,8 +9,11 @@ import com.nhyz.xsg.entity.po.AiCollectLog;
 import com.nhyz.xsg.entity.vo.AiCollectLogVO;
 import com.nhyz.xsg.entity.vo.CollectResultVO;
 import com.nhyz.xsg.service.business.AiCollectService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,9 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * AI 采集触发与运行日志(仅 ADMIN)
- */
+/** AI 采集触发与运行日志(仅 ADMIN) */
 @RestController
 @RequestMapping("/ai/collect")
 @RequiredArgsConstructor
@@ -44,8 +45,9 @@ public class AiCollectController extends AiBaseController {
      * 参数 current/size：分页；每条含触发方式、板块、四项计数、耗时与来源成败摘要。
      */
     @GetMapping("/logs")
-    public R<PageResult<AiCollectLogVO>> logs(@RequestParam(defaultValue = "1") long current,
-                                              @RequestParam(defaultValue = "10") long size) {
+    public R<PageResult<AiCollectLogVO>> logs(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size) {
         requireAdmin();
         Page<AiCollectLogVO> page = collectService.logPage(current, size);
         return R.ok(PageResult.of(page));

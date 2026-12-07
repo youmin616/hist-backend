@@ -5,9 +5,7 @@ import com.nhyz.xsg.entity.po.AiKeyword;
 
 import java.util.List;
 
-/**
- * AI 采集关键词管理接口
- */
+/** AI 采集关键词管理接口 */
 public interface AiKeywordService extends IService<AiKeyword> {
 
     /**
@@ -29,7 +27,7 @@ public interface AiKeywordService extends IService<AiKeyword> {
     /**
      * 更新关键词(仅更新非空字段: 词内容/状态)
      *
-     * @param id      关键词ID
+     * @param id 关键词ID
      * @param keyword 待更新字段
      * @throws BizException 关键词不存在
      */

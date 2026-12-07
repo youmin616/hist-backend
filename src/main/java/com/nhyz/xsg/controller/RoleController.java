@@ -7,7 +7,9 @@ import com.nhyz.xsg.common.api.R;
 import com.nhyz.xsg.entity.po.SysRole;
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.service.entity.SysRoleService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,9 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 角色管理
- */
+/** 角色管理 */
 @RestController
 @RequestMapping("/system/role")
 @RequiredArgsConstructor
@@ -44,9 +44,10 @@ public class RoleController {
      * 参数：current/size 分页；name 角色名模糊筛选。
      */
     @GetMapping("/page")
-    public R<PageResult<SysRole>> page(@RequestParam(defaultValue = "1") long current,
-                                       @RequestParam(defaultValue = "10") long size,
-                                       @RequestParam(required = false) String name) {
+    public R<PageResult<SysRole>> page(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String name) {
         Page<SysRole> page = roleService.pageQuery(current, size, name);
         return R.ok(PageResult.of(page));
     }
@@ -79,9 +80,7 @@ public class RoleController {
         return R.ok();
     }
 
-    /**
-     * 删除角色（DELETE /system/role/{id}，需登录）
-     */
+    /** 删除角色（DELETE /system/role/{id}，需登录） */
     @DeleteMapping("/{id}")
     @OpLog(value = "删除角色", module = "角色管理")
     public R<Void> delete(@PathVariable Long id) {

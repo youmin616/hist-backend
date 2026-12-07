@@ -3,12 +3,13 @@ package com.nhyz.xsg.service.business;
 import com.nhyz.xsg.entity.po.SysFile;
 import com.nhyz.xsg.exception.BizException;
 import com.nhyz.xsg.mapper.SysFileMapper;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -23,17 +24,21 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Set;
 
+import javax.imageio.ImageIO;
+
 /**
  * 史料文件标准化服务。
- * <p>资料入库时统一物理文件名、图片格式和尺寸，并记录 SHA-256；视频和文档采用格式准入，
- * 不在没有转码能力时伪装成转换成功。原始文件名始终保留在 sys_file.original_name。</p>
+ *
+ * <p>资料入库时统一物理文件名、图片格式和尺寸，并记录 SHA-256；视频和文档采用格式准入， 不在没有转码能力时伪装成转换成功。原始文件名始终保留在
+ * sys_file.original_name。
  */
 @Service
 @RequiredArgsConstructor
 public class FileStandardizationService {
 
     private static final int MAX_IMAGE_SIDE = 1920;
-    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "bmp", "gif", "tif", "tiff");
+    private static final Set<String> IMAGE_EXTENSIONS =
+            Set.of("jpg", "jpeg", "png", "bmp", "gif", "tif", "tiff");
 
     private final SysFileMapper fileMapper;
     private final CloudStorageService cloudStorageService;
@@ -75,10 +80,7 @@ public class FileStandardizationService {
         fileMapper.updateById(file);
     }
 
-    /**
-     * 按“分类_年代_资料ID”重命名并标准化文件。
-     * 图片统一 JPG 且最长边不超过 1920px；MP4、PDF 保持原始编码内容。
-     */
+    /** 按“分类_年代_资料ID”重命名并标准化文件。 图片统一 JPG 且最长边不超过 1920px；MP4、PDF 保持原始编码内容。 */
     public SysFile standardize(Long fileId, String category, String year, Long materialId) {
         if (fileId == null) {
             return null;
@@ -98,10 +100,18 @@ public class FileStandardizationService {
         if (normalizedYear.isBlank()) {
             normalizedYear = "UNKNOWN";
         }
-        String fileName = categoryCode(category) + "_" + normalizedYear + "_" + materialId + "." + standardExtension;
+        String fileName =
+                categoryCode(category)
+                        + "_"
+                        + normalizedYear
+                        + "_"
+                        + materialId
+                        + "."
+                        + standardExtension;
         Path targetDir = Path.of(uploadDir, "standard", dateDir);
         Path target = targetDir.resolve(fileName);
-        boolean samePath = source.toAbsolutePath().normalize().equals(target.toAbsolutePath().normalize());
+        boolean samePath =
+                source.toAbsolutePath().normalize().equals(target.toAbsolutePath().normalize());
         try {
             Files.createDirectories(targetDir);
             // 已标准化的文件重复保存时不重复压缩，避免 JPG 画质逐次损失。
@@ -116,17 +126,23 @@ public class FileStandardizationService {
             file.setFilePath(target.toAbsolutePath().toString());
             file.setFileUrl("/files/standard/" + dateDir + "/" + fileName);
             file.setFileSize(Files.size(target));
-            file.setContentType(image ? "image/jpeg" : "mp4".equals(extension) ? "video/mp4" : "application/pdf");
+            file.setContentType(
+                    image
+                            ? "image/jpeg"
+                            : "mp4".equals(extension) ? "video/mp4" : "application/pdf");
             file.setFileHash(sha256(target));
-            CloudStorageService.CloudUploadResult cloud = cloudStorageService.put(target,
-                    "materials/" + dateDir + "/" + fileName);
+            CloudStorageService.CloudUploadResult cloud =
+                    cloudStorageService.put(target, "materials/" + dateDir + "/" + fileName);
             file.setCloudKey(cloud.key());
             file.setCloudStatus(cloud.status());
             fileMapper.updateById(file);
 
             // 文件记录已经切换到新路径，再清理旧实体；相同路径说明是重复保存，无需删除。
-            if (oldPath != null && !Path.of(oldPath).toAbsolutePath().normalize()
-                    .equals(target.toAbsolutePath().normalize())) {
+            if (oldPath != null
+                    && !Path.of(oldPath)
+                            .toAbsolutePath()
+                            .normalize()
+                            .equals(target.toAbsolutePath().normalize())) {
                 Files.deleteIfExists(Path.of(oldPath));
             }
             return file;
@@ -144,13 +160,17 @@ public class FileStandardizationService {
         if (original == null) {
             throw new BizException("图片内容无法识别，请重新上传有效图片");
         }
-        double scale = Math.min(1D, MAX_IMAGE_SIDE * 1D / Math.max(original.getWidth(), original.getHeight()));
+        double scale =
+                Math.min(
+                        1D,
+                        MAX_IMAGE_SIDE * 1D / Math.max(original.getWidth(), original.getHeight()));
         int width = Math.max(1, (int) Math.round(original.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(original.getHeight() * scale));
         BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = output.createGraphics();
         try {
-            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+            graphics.setRenderingHint(
+                    java.awt.RenderingHints.KEY_INTERPOLATION,
                     java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             graphics.drawImage(original, 0, 0, width, height, null);
         } finally {
@@ -162,7 +182,11 @@ public class FileStandardizationService {
                 throw new BizException("当前环境不支持 JPG 编码");
             }
             try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(
+                        temp,
+                        target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
             }

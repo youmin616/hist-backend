@@ -3,24 +3,25 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 备份记录
- */
+/** 备份记录 */
 @Data
 @TableName("backup_record")
 public class BackupRecord {
 
     /** 类型: DAILY日 / MONTHLY月 / MANUAL手动 */
     public static final String TYPE_DAILY = "DAILY";
+
     public static final String TYPE_MONTHLY = "MONTHLY";
     public static final String TYPE_MANUAL = "MANUAL";
 
     /** 状态: SUCCESS / FAIL */
     public static final String STATUS_SUCCESS = "SUCCESS";
+
     public static final String STATUS_FAIL = "FAIL";
 
     /** 主键（id） */
@@ -41,6 +42,7 @@ public class BackupRecord {
 
     /** 云端状态：LOCAL 未配置云镜像 / SUCCESS 上传成功 / FAIL 上传失败。 */
     public static final String CLOUD_LOCAL = "LOCAL";
+
     public static final String CLOUD_SUCCESS = "SUCCESS";
     public static final String CLOUD_FAIL = "FAIL";
 

@@ -6,9 +6,7 @@ import com.nhyz.xsg.entity.vo.PmProjectMemberVO;
 
 import java.util.List;
 
-/**
- * 项目团队成员服务接口(岗位架构)
- */
+/** 项目团队成员服务接口(岗位架构) */
 public interface PmProjectMemberService extends IService<PmProjectMember> {
 
     /**
@@ -30,7 +28,7 @@ public interface PmProjectMemberService extends IService<PmProjectMember> {
     /**
      * 修改成员
      *
-     * @param id     成员记录ID
+     * @param id 成员记录ID
      * @param member 成员信息
      * @throws BizException 记录不存在或参数不合法时抛出
      */

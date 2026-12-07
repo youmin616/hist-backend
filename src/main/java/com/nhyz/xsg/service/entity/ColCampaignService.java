@@ -5,18 +5,16 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.nhyz.xsg.entity.po.ColCampaign;
 import com.nhyz.xsg.entity.vo.CampaignVO;
 
-/**
- * 征集活动管理接口
- */
+/** 征集活动管理接口 */
 public interface ColCampaignService extends IService<ColCampaign> {
 
     /**
      * 后台分页查询(含封面URL/投稿数)
      *
      * @param current 页码, 从 1 开始
-     * @param size    每页条数
-     * @param title   标题模糊匹配, 可空
-     * @param status  状态精确匹配: DRAFT/PUBLISHED/OFFLINE, 可空
+     * @param size 每页条数
+     * @param title 标题模糊匹配, 可空
+     * @param status 状态精确匹配: DRAFT/PUBLISHED/OFFLINE, 可空
      * @return 活动 VO 分页结果, 按 id 倒序
      */
     Page<CampaignVO> pageQuery(long current, long size, String title, String status);
@@ -25,7 +23,7 @@ public interface ColCampaignService extends IService<ColCampaign> {
      * 门户公开分页(仅 PUBLISHED 状态)
      *
      * @param current 页码, 从 1 开始
-     * @param size    每页条数
+     * @param size 每页条数
      * @return 已发布活动 VO 分页结果
      */
     Page<CampaignVO> publicPageQuery(long current, long size);
@@ -58,7 +56,7 @@ public interface ColCampaignService extends IService<ColCampaign> {
     /**
      * 状态切换 DRAFT/PUBLISHED/OFFLINE
      *
-     * @param id     活动ID
+     * @param id 活动ID
      * @param status 目标状态
      * @throws BizException 状态非法 / 活动不存在
      */

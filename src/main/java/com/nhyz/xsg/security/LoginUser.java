@@ -1,6 +1,7 @@
 package com.nhyz.xsg.security;
 
 import lombok.Data;
+
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -9,9 +10,8 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 登录用户信息: Spring Security 的 UserDetails 实现,
- * 同时携带业务需要的基础字段（昵称、头像、角色编码）,
- * 认证通过后存入 SecurityContext, 由 SecurityUtil 静态读取。
+ * 登录用户信息: Spring Security 的 UserDetails 实现, 同时携带业务需要的基础字段（昵称、头像、角色编码）, 认证通过后存入 SecurityContext, 由
+ * SecurityUtil 静态读取。
  */
 @Data
 public class LoginUser implements UserDetails {
@@ -39,9 +39,7 @@ public class LoginUser implements UserDetails {
         if (roles == null) {
             return List.of();
         }
-        return roles.stream()
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                .toList();
+        return roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
     }
 
     @Override

@@ -6,9 +6,7 @@ import com.nhyz.xsg.entity.po.PmProject;
 import com.nhyz.xsg.entity.vo.ProjectOverviewVO;
 import com.nhyz.xsg.entity.vo.ProjectPageVO;
 
-/**
- * 项目管理服务接口: 多项目制的立项维护与总览统计
- */
+/** 项目管理服务接口: 多项目制的立项维护与总览统计 */
 public interface PmProjectService extends IService<PmProject> {
 
     /**
@@ -22,9 +20,9 @@ public interface PmProjectService extends IService<PmProject> {
      * 项目分页(附任务总数/完成数、预算已用合计)
      *
      * @param current 当前页
-     * @param size    每页条数
-     * @param name    项目名称(模糊, 可空)
-     * @param status  项目状态(可空)
+     * @param size 每页条数
+     * @param name 项目名称(模糊, 可空)
+     * @param status 项目状态(可空)
      * @return 分页结果
      */
     Page<ProjectPageVO> pageQuery(long current, long size, String name, String status);
@@ -81,7 +79,7 @@ public interface PmProjectService extends IService<PmProject> {
     /**
      * 预算审批流转: SUBMITTED提交审批(负责人/ADMIN) / APPROVED审批通过(仅ADMIN) / EDITING退回编辑(仅ADMIN)
      *
-     * @param id     项目ID
+     * @param id 项目ID
      * @param status 目标状态
      * @throws BizException 项目不存在/状态非法/无权限时抛出
      */

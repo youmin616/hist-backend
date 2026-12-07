@@ -1,13 +1,12 @@
 package com.nhyz.xsg.entity.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 内容列表项视图(不含正文)
- */
+/** 内容列表项视图(不含正文) */
 @Data
 public class ContentVO {
 

@@ -3,13 +3,12 @@ package com.nhyz.xsg.entity.po;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 板块内容版本
- */
+/** 板块内容版本 */
 @Data
 @TableName("sec_content_version")
 public class SecContentVersion {

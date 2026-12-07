@@ -1,16 +1,16 @@
 package com.nhyz.xsg.controller;
 
 import com.nhyz.xsg.common.api.R;
-import com.nhyz.xsg.service.entity.AiMaterialService;
 import com.nhyz.xsg.entity.vo.AiStatsVO;
+import com.nhyz.xsg.service.entity.AiMaterialService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * AI 采集统计
- */
+/** AI 采集统计 */
 @RestController
 @RequestMapping("/ai")
 @RequiredArgsConstructor

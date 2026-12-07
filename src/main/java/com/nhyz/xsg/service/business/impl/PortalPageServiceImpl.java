@@ -1,6 +1,5 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.nhyz.xsg.entity.po.PortalPage;
 import com.nhyz.xsg.entity.po.PortalPageVersion;
@@ -9,7 +8,9 @@ import com.nhyz.xsg.mapper.PortalPageMapper;
 import com.nhyz.xsg.mapper.PortalPageVersionMapper;
 import com.nhyz.xsg.security.SecurityUtil;
 import com.nhyz.xsg.service.business.PortalPageService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -17,9 +18,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 可视化编辑页面服务实现
- */
+/** 可视化编辑页面服务实现 */
 @Service
 @RequiredArgsConstructor
 public class PortalPageServiceImpl extends ServiceImpl<PortalPageMapper, PortalPage>
@@ -62,7 +61,9 @@ public class PortalPageServiceImpl extends ServiceImpl<PortalPageMapper, PortalP
             page.setPublishTime(LocalDateTime.now());
         }
         updateById(page);
-        createSnapshot(page, "PUBLISHED".equals(status) ? "PUBLISH" : "OFFLINE",
+        createSnapshot(
+                page,
+                "PUBLISHED".equals(status) ? "PUBLISH" : "OFFLINE",
                 "PUBLISHED".equals(status) ? "发布页面" : "下架页面");
     }
 
@@ -85,20 +86,14 @@ public class PortalPageServiceImpl extends ServiceImpl<PortalPageMapper, PortalP
     @Override
     public List<PortalPage> listPages() {
         requireAdmin();
-        return list(new LambdaQueryWrapper<PortalPage>().orderByDesc(PortalPage::getId));
+        return baseMapper.selectAllOrderByIdDesc();
     }
 
     @Override
     public List<PortalPageVersion> listVersions(Long pageId) {
         requireAdmin();
         getRequiredPage(pageId);
-        return versionMapper.selectList(new LambdaQueryWrapper<PortalPageVersion>()
-                .select(PortalPageVersion::getId, PortalPageVersion::getPageId,
-                        PortalPageVersion::getVersionNo, PortalPageVersion::getPageStatus,
-                        PortalPageVersion::getAction, PortalPageVersion::getRemark,
-                        PortalPageVersion::getOperatorId, PortalPageVersion::getCreateTime)
-                .eq(PortalPageVersion::getPageId, pageId)
-                .orderByDesc(PortalPageVersion::getVersionNo));
+        return versionMapper.selectSummariesByPageId(pageId);
     }
 
     @Override
@@ -134,14 +129,10 @@ public class PortalPageServiceImpl extends ServiceImpl<PortalPageMapper, PortalP
     }
 
     private void createSnapshot(PortalPage page, String action, String remark) {
-        PortalPageVersion latest = versionMapper.selectOne(new LambdaQueryWrapper<PortalPageVersion>()
-                .select(PortalPageVersion::getVersionNo)
-                .eq(PortalPageVersion::getPageId, page.getId())
-                .orderByDesc(PortalPageVersion::getVersionNo)
-                .last("LIMIT 1"));
+        Integer latestVersionNo = versionMapper.selectLatestVersionNo(page.getId());
         PortalPageVersion version = new PortalPageVersion();
         version.setPageId(page.getId());
-        version.setVersionNo(latest == null ? 1 : latest.getVersionNo() + 1);
+        version.setVersionNo(latestVersionNo == null ? 1 : latestVersionNo + 1);
         version.setBlocksJson(page.getBlocksJson());
         version.setDeviceConfigJson(page.getDeviceConfigJson());
         version.setPageStatus(page.getStatus());

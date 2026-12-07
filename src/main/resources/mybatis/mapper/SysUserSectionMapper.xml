@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.nhyz.xsg.mapper.SysUserSectionMapper">
+
+    <delete id="deleteByUserId">
+        DELETE FROM sys_user_section
+        WHERE user_id = #{userId}
+    </delete>
+
+    <select id="selectByUserIds" resultType="com.nhyz.xsg.entity.po.SysUserSection">
+        SELECT *
+        FROM sys_user_section
+        WHERE user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+    <select id="countByUserIdAndSectionCode" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM sys_user_section
+        WHERE user_id = #{userId}
+          AND section_code = #{sectionCode}
+    </select>
+    <select id="selectByUserId" resultType="com.nhyz.xsg.entity.po.SysUserSection">
+        SELECT * FROM sys_user_section WHERE user_id = #{userId}
+    </select>
+</mapper>

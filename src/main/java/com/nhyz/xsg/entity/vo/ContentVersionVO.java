@@ -4,9 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 内容版本列表项视图(不含正文)
- */
+/** 内容版本列表项视图(不含正文) */
 @Data
 public class ContentVersionVO {
 

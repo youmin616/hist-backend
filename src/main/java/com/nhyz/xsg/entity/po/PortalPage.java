@@ -4,13 +4,12 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 可视化编辑页面（拖拽编辑器：图文/视频/时间轴/荣誉墙/校友名录区块）
- */
+/** 可视化编辑页面（拖拽编辑器：图文/视频/时间轴/荣誉墙/校友名录区块） */
 @Data
 @TableName("portal_page")
 public class PortalPage {
@@ -47,6 +46,5 @@ public class PortalPage {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }

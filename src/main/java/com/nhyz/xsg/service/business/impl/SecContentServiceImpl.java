@@ -1,30 +1,31 @@
 package com.nhyz.xsg.service.business.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.nhyz.xsg.exception.BizException;
-import com.nhyz.xsg.entity.po.SecSection;
-import com.nhyz.xsg.mapper.SecSectionMapper;
 import com.nhyz.xsg.entity.dto.BatchDTO;
 import com.nhyz.xsg.entity.dto.ContentAuditDTO;
 import com.nhyz.xsg.entity.dto.ContentSaveDTO;
 import com.nhyz.xsg.entity.dto.ContentUpdateDTO;
 import com.nhyz.xsg.entity.po.SecContent;
 import com.nhyz.xsg.entity.po.SecContentVersion;
-import com.nhyz.xsg.mapper.SecContentMapper;
-import com.nhyz.xsg.mapper.SecContentVersionMapper;
-import com.nhyz.xsg.service.business.SecContentService;
-import com.nhyz.xsg.service.business.SensitiveContentService;
+import com.nhyz.xsg.entity.po.SecSection;
+import com.nhyz.xsg.entity.po.SysFile;
+import com.nhyz.xsg.entity.po.SysUser;
 import com.nhyz.xsg.entity.vo.ContentDetailVO;
 import com.nhyz.xsg.entity.vo.ContentVO;
 import com.nhyz.xsg.entity.vo.ContentVersionVO;
-import com.nhyz.xsg.entity.po.SysFile;
-import com.nhyz.xsg.entity.po.SysUser;
+import com.nhyz.xsg.exception.BizException;
+import com.nhyz.xsg.mapper.SecContentMapper;
+import com.nhyz.xsg.mapper.SecContentVersionMapper;
+import com.nhyz.xsg.mapper.SecSectionMapper;
 import com.nhyz.xsg.mapper.SysFileMapper;
 import com.nhyz.xsg.mapper.SysUserMapper;
 import com.nhyz.xsg.security.SecurityUtil;
+import com.nhyz.xsg.service.business.SecContentService;
+import com.nhyz.xsg.service.business.SensitiveContentService;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,9 +40,9 @@ import java.util.stream.Collectors;
 
 /**
  * 板块内容服务实现
- * <p>核心: 三级审核状态机 DRAFT→REVIEW1→REVIEW2→REVIEW3→PUBLISHED(驳回回到 DRAFT,
- * PUBLISHED 可下架为 OFFLINE 并可归档 ARCHIVED), 每次创建/编辑/还原都会向
- * sec_content_version 写入一条标题+正文的快照, 还原前先备份当前内容再回写目标版本</p>
+ *
+ * <p>核心: 三级审核状态机 DRAFT→REVIEW1→REVIEW2→REVIEW3→PUBLISHED(驳回回到 DRAFT, PUBLISHED 可下架为 OFFLINE 并可归档
+ * ARCHIVED), 每次创建/编辑/还原都会向 sec_content_version 写入一条标题+正文的快照, 还原前先备份当前内容再回写目标版本
  */
 @Service
 @RequiredArgsConstructor
@@ -55,16 +56,20 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     private final SensitiveContentService sensitiveContentService;
 
     @Override
-    public Page<ContentVO> pageQuery(long current, long size, Long sectionId, String status,
-                                     String contentType, String title) {
+    public Page<ContentVO> pageQuery(
+            long current,
+            long size,
+            Long sectionId,
+            String status,
+            String contentType,
+            String title) {
         // EDITOR 板块级权限隔离: 非 ADMIN/AUDITOR 且有授权列表时仅显示授权板块(空列表=不限制)
         List<Long> allowedSectionIds = null;
         if (!SecurityUtil.hasRole("ADMIN")) {
             List<String> codes = SecurityUtil.getSections();
             if (!codes.isEmpty()) {
-                allowedSectionIds = sectionMapper.selectList(
-                                new LambdaQueryWrapper<SecSection>().in(SecSection::getCode, codes))
-                        .stream().map(SecSection::getId).toList();
+                allowedSectionIds =
+                        sectionMapper.selectByCodes(codes).stream().map(SecSection::getId).toList();
                 if (allowedSectionIds.isEmpty()) {
                     Page<ContentVO> empty = new Page<>(current, size, 0);
                     empty.setRecords(List.of());
@@ -72,14 +77,14 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
                 }
             }
         }
-        Page<SecContent> page = page(new Page<>(current, size), new LambdaQueryWrapper<SecContent>()
-                .in(allowedSectionIds != null, SecContent::getSectionId, allowedSectionIds)
-                .eq(sectionId != null, SecContent::getSectionId, sectionId)
-                .eq(StringUtils.hasText(status), SecContent::getStatus, status)
-                .eq(StringUtils.hasText(contentType), SecContent::getContentType, contentType)
-                .like(StringUtils.hasText(title), SecContent::getTitle, title)
-                .orderByDesc(SecContent::getIsTop)
-                .orderByDesc(SecContent::getId));
+        Page<SecContent> page =
+                baseMapper.selectPageByCondition(
+                        new Page<>(current, size),
+                        allowedSectionIds,
+                        sectionId,
+                        status,
+                        contentType,
+                        title);
         return toVOPage(page);
     }
 
@@ -88,8 +93,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         Long sectionId = null;
         if (StringUtils.hasText(sectionCode)) {
             // 板块编码无效时返回空页而不是报错, 前台体验更好
-            SecSection section = sectionMapper.selectOne(
-                    new LambdaQueryWrapper<SecSection>().eq(SecSection::getCode, sectionCode));
+            SecSection section = sectionMapper.selectByCode(sectionCode);
             if (section == null) {
                 Page<ContentVO> empty = new Page<>(current, size, 0);
                 empty.setRecords(List.of());
@@ -97,15 +101,10 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
             }
             sectionId = section.getId();
         }
-        Page<SecContent> page = page(new Page<>(current, size), new LambdaQueryWrapper<SecContent>()
-                .eq(SecContent::getStatus, SecContent.STATUS_PUBLISHED)
-                .eq(sectionId != null, SecContent::getSectionId, sectionId)
-                /// 未到发布时间的定时发布内容不对前台可见
-                .and(w -> w.isNull(SecContent::getPublishTime)
-                        .or().le(SecContent::getPublishTime, LocalDateTime.now()))
-                .orderByDesc(SecContent::getIsTop)
-                .orderByDesc(SecContent::getPublishTime)
-                .orderByDesc(SecContent::getId));
+        // 未到发布时间的定时发布内容不对前台可见
+        Page<SecContent> page =
+                baseMapper.selectPublicPage(
+                        new Page<>(current, size), sectionId, LocalDateTime.now());
         Page<ContentVO> result = toVOPage(page);
         // 风险标记仅用于后台审核，公开列表不输出该字段。
         result.getRecords().forEach(item -> item.setSensitiveFlag(null));
@@ -164,17 +163,23 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         SecContent exist = requireContent(dto.getId());
         checkSectionPermission(exist.getSectionId());
         // 草稿/已下架/已发布 均可编辑; 审核中与已归档不可编辑, 避免与审核流冲突
-        if (!List.of(SecContent.STATUS_DRAFT, SecContent.STATUS_OFFLINE, SecContent.STATUS_PUBLISHED)
+        if (!List.of(
+                        SecContent.STATUS_DRAFT,
+                        SecContent.STATUS_OFFLINE,
+                        SecContent.STATUS_PUBLISHED)
                 .contains(exist.getStatus())) {
             throw new BizException("当前状态不可编辑: " + exist.getStatus());
         }
         // 权限规则(校史权威性要求): 已发布内容仅 ADMIN 可直接修改;
         // 其余角色须先下架再编辑。若修改后命中敏感词，即使 ADMIN 修改也须重新人工审核。
-        if (SecContent.STATUS_PUBLISHED.equals(exist.getStatus()) && !SecurityUtil.hasRole("ADMIN")) {
+        if (SecContent.STATUS_PUBLISHED.equals(exist.getStatus())
+                && !SecurityUtil.hasRole("ADMIN")) {
             throw new BizException(403, "已发布内容仅管理员可直接修改，请先下架后编辑再提交审核");
         }
         // 旧内容快照: 先备份再覆盖, 保证任何一次修改都可回溯
-        snapshot(exist, nextVersionNo(exist.getId()),
+        snapshot(
+                exist,
+                nextVersionNo(exist.getId()),
                 StringUtils.hasText(dto.getRemark()) ? dto.getRemark() : "修改");
 
         exist.setTitle(dto.getTitle());
@@ -201,7 +206,8 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         SecContent content = requireContent(id);
         checkSectionPermission(content.getSectionId());
         // 草稿首次送审; 已下架内容修改后重新送审(重新发布)
-        if (!List.of(SecContent.STATUS_DRAFT, SecContent.STATUS_OFFLINE).contains(content.getStatus())) {
+        if (!List.of(SecContent.STATUS_DRAFT, SecContent.STATUS_OFFLINE)
+                .contains(content.getStatus())) {
             throw new BizException("仅草稿或已下架状态可提交审核");
         }
         content.setStatus(SecContent.STATUS_REVIEW1);
@@ -216,13 +222,17 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
             throw new BizException(403, "无内部内容审核权限");
         }
         String status = content.getStatus();
-        if (!List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2, SecContent.STATUS_REVIEW3)
+        if (!List.of(
+                        SecContent.STATUS_REVIEW1,
+                        SecContent.STATUS_REVIEW2,
+                        SecContent.STATUS_REVIEW3)
                 .contains(status)) {
             throw new BizException("当前状态不可审核: " + status);
         }
         // 内部审核管理员负责初审与复审，超级管理员负责终审；外部审核管理员不参与内容审核。
         if (List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2).contains(status)
-                && !SecurityUtil.hasRole("INTERNAL_AUDITOR") && !SecurityUtil.hasRole("ADMIN")) {
+                && !SecurityUtil.hasRole("INTERNAL_AUDITOR")
+                && !SecurityUtil.hasRole("ADMIN")) {
             throw new BizException(403, "该环节需要内部审核管理员或超级管理员");
         }
         if (SecContent.STATUS_REVIEW3.equals(status) && !SecurityUtil.hasRole("ADMIN")) {
@@ -269,7 +279,10 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     public void withdraw(Long id) {
         SecContent content = requireContent(id);
         checkSectionPermission(content.getSectionId());
-        if (!List.of(SecContent.STATUS_REVIEW1, SecContent.STATUS_REVIEW2, SecContent.STATUS_REVIEW3)
+        if (!List.of(
+                        SecContent.STATUS_REVIEW1,
+                        SecContent.STATUS_REVIEW2,
+                        SecContent.STATUS_REVIEW3)
                 .contains(content.getStatus())) {
             throw new BizException("仅审核中的内容可撤回修改");
         }
@@ -346,30 +359,39 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
 
     @Override
     public List<ContentVersionVO> versions(Long contentId) {
-        List<SecContentVersion> versions = versionMapper.selectList(
-                new LambdaQueryWrapper<SecContentVersion>()
-                        .eq(SecContentVersion::getContentId, contentId)
-                        .orderByDesc(SecContentVersion::getVersionNo));
+        List<SecContentVersion> versions = versionMapper.selectByContentId(contentId);
         if (versions.isEmpty()) {
             return List.of();
         }
-        List<Long> operatorIds = versions.stream().map(SecContentVersion::getOperatorId)
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> userMap = operatorIds.isEmpty() ? Map.of()
-                : sysUserMapper.selectBatchIds(operatorIds).stream()
-                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        return versions.stream().map(v -> {
-            ContentVersionVO vo = new ContentVersionVO();
-            vo.setId(v.getId());
-            vo.setContentId(v.getContentId());
-            vo.setVersionNo(v.getVersionNo());
-            vo.setTitle(v.getTitle());
-            vo.setRemark(v.getRemark());
-            SysUser operator = v.getOperatorId() == null ? null : userMap.get(v.getOperatorId());
-            vo.setOperatorName(operator != null ? operator.getNickname() : null);
-            vo.setCreateTime(v.getCreateTime());
-            return vo;
-        }).toList();
+        List<Long> operatorIds =
+                versions.stream()
+                        .map(SecContentVersion::getOperatorId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> userMap =
+                operatorIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(operatorIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        return versions.stream()
+                .map(
+                        v -> {
+                            ContentVersionVO vo = new ContentVersionVO();
+                            vo.setId(v.getId());
+                            vo.setContentId(v.getContentId());
+                            vo.setVersionNo(v.getVersionNo());
+                            vo.setTitle(v.getTitle());
+                            vo.setRemark(v.getRemark());
+                            SysUser operator =
+                                    v.getOperatorId() == null
+                                            ? null
+                                            : userMap.get(v.getOperatorId());
+                            vo.setOperatorName(operator != null ? operator.getNickname() : null);
+                            vo.setCreateTime(v.getCreateTime());
+                            return vo;
+                        })
+                .toList();
     }
 
     @Override
@@ -402,8 +424,8 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
 
     /** 统一记录扫描结果；未命中时清空旧命中词，避免修改后残留风险提示。 */
     private void applySensitiveScan(SecContent content) {
-        SensitiveContentService.ScanResult scan = sensitiveContentService.scan(
-                content.getTitle(), content.getContent());
+        SensitiveContentService.ScanResult scan =
+                sensitiveContentService.scan(content.getTitle(), content.getContent());
         content.setSensitiveFlag(scan.hit() ? 1 : 0);
         content.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
     }
@@ -425,11 +447,8 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     }
 
     private int nextVersionNo(Long contentId) {
-        SecContentVersion latest = versionMapper.selectOne(new LambdaQueryWrapper<SecContentVersion>()
-                .eq(SecContentVersion::getContentId, contentId)
-                .orderByDesc(SecContentVersion::getVersionNo)
-                .last("LIMIT 1"));
-        return latest == null ? 1 : latest.getVersionNo() + 1;
+        Integer latest = versionMapper.selectLatestVersionNo(contentId);
+        return latest == null ? 1 : latest + 1;
     }
 
     private void snapshot(SecContent content, int versionNo, String remark) {
@@ -446,24 +465,38 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     private Page<ContentVO> toVOPage(Page<SecContent> page) {
         List<SecContent> records = page.getRecords();
         List<Long> sectionIds = records.stream().map(SecContent::getSectionId).distinct().toList();
-        Map<Long, SecSection> sectionMap = sectionIds.isEmpty() ? Map.of()
-                : sectionMapper.selectBatchIds(sectionIds).stream()
-                .collect(Collectors.toMap(SecSection::getId, Function.identity()));
-        List<Long> userIds = records.stream()
-                .flatMap(c -> java.util.stream.Stream.of(c.getCreatorId(), c.getAuditorId()))
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysUser> userMap = userIds.isEmpty() ? Map.of()
-                : sysUserMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
-        List<Long> coverIds = records.stream().map(SecContent::getCoverFileId)
-                .filter(Objects::nonNull).distinct().toList();
-        Map<Long, SysFile> coverMap = coverIds.isEmpty() ? Map.of()
-                : sysFileMapper.selectBatchIds(coverIds).stream()
-                .collect(Collectors.toMap(SysFile::getId, Function.identity()));
+        Map<Long, SecSection> sectionMap =
+                sectionIds.isEmpty()
+                        ? Map.of()
+                        : sectionMapper.selectBatchIds(sectionIds).stream()
+                                .collect(Collectors.toMap(SecSection::getId, Function.identity()));
+        List<Long> userIds =
+                records.stream()
+                        .flatMap(
+                                c -> java.util.stream.Stream.of(c.getCreatorId(), c.getAuditorId()))
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysUser> userMap =
+                userIds.isEmpty()
+                        ? Map.of()
+                        : sysUserMapper.selectBatchIds(userIds).stream()
+                                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
+        List<Long> coverIds =
+                records.stream()
+                        .map(SecContent::getCoverFileId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, SysFile> coverMap =
+                coverIds.isEmpty()
+                        ? Map.of()
+                        : sysFileMapper.selectBatchIds(coverIds).stream()
+                                .collect(Collectors.toMap(SysFile::getId, Function.identity()));
 
         Page<ContentVO> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        voPage.setRecords(records.stream()
-                .map(c -> toVO(c, sectionMap, userMap, coverMap)).toList());
+        voPage.setRecords(
+                records.stream().map(c -> toVO(c, sectionMap, userMap, coverMap)).toList());
         return voPage;
     }
 
@@ -490,8 +523,11 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         return vo;
     }
 
-    private ContentVO toVO(SecContent c, Map<Long, SecSection> sectionMap,
-                           Map<Long, SysUser> userMap, Map<Long, SysFile> coverMap) {
+    private ContentVO toVO(
+            SecContent c,
+            Map<Long, SecSection> sectionMap,
+            Map<Long, SysUser> userMap,
+            Map<Long, SysFile> coverMap) {
         ContentVO vo = new ContentVO();
         BeanUtils.copyProperties(c, vo);
         SecSection section = sectionMap.get(c.getSectionId());

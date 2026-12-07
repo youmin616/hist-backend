@@ -4,19 +4,19 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 板块内容
- */
+/** 板块内容 */
 @Data
 @TableName("sec_content")
 public class SecContent {
 
     /** 状态机: DRAFT→REVIEW1→REVIEW2→REVIEW3→PUBLISHED; 另 OFFLINE/ARCHIVED */
     public static final String STATUS_DRAFT = "DRAFT";
+
     public static final String STATUS_REVIEW1 = "REVIEW1";
     public static final String STATUS_REVIEW2 = "REVIEW2";
     public static final String STATUS_REVIEW3 = "REVIEW3";
@@ -74,6 +74,5 @@ public class SecContent {
     private LocalDateTime updateTime;
 
     /** 逻辑删除: 1已删除 0正常（deleted） */
-    @TableLogic
-    private Integer deleted;
+    @TableLogic private Integer deleted;
 }
