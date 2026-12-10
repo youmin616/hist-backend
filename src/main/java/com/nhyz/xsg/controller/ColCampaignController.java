@@ -32,7 +32,7 @@ public class ColCampaignController {
     private final ColCampaignService campaignService;
 
     /**
-     * 分页查询征集活动（GET /col/campaign/page，需登录）<br>
+     * 分页查询征集活动（GET /col/campaign/page，仅 ADMIN/EXTERNAL_AUDITOR）<br>
      * 参数：current/size 分页；title 标题模糊、status 状态可选过滤。
      */
     @GetMapping("/page")

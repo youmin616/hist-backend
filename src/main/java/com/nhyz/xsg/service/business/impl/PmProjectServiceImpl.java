@@ -87,9 +87,14 @@ public class PmProjectServiceImpl extends ServiceImpl<PmProjectMapper, PmProject
         Map<Long, BigDecimal> usedMap = new java.util.HashMap<>();
         if (!projectIds.isEmpty()) {
             for (Map<String, Object> row : budgetMapper.sumUsedByProjectIds(projectIds)) {
+                Object usedTotal = row.get("usedTotal");
+                // 兼容旧部署未加引号的别名（usedtotal）及历史空汇总值。
+                if (usedTotal == null) {
+                    usedTotal = row.get("usedtotal");
+                }
                 usedMap.put(
                         ((Number) row.get("pid")).longValue(),
-                        new BigDecimal(row.get("usedTotal").toString()));
+                        usedTotal == null ? BigDecimal.ZERO : new BigDecimal(usedTotal.toString()));
             }
         }
 

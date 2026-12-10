@@ -33,6 +33,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
 
     @Override
     public Page<CampaignVO> pageQuery(long current, long size, String title, String status) {
+        requireExternalAudit();
         Page<ColCampaign> page =
                 baseMapper.selectPageByCondition(new Page<>(current, size), title, status);
         return toVOPage(page);
@@ -119,7 +120,7 @@ public class ColCampaignServiceImpl extends ServiceImpl<ColCampaignMapper, ColCa
         removeById(id);
     }
 
-    /** 征集活动写操作统一要求外部审核权限。 */
+    /** 征集活动后台管理操作统一要求外部审核权限。 */
     private void requireExternalAudit() {
         if (!com.nhyz.xsg.security.SecurityUtil.canAuditExternal()) {
             throw new BizException(403, "无征集活动管理权限");

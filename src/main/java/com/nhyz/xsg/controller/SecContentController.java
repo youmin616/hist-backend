@@ -41,7 +41,7 @@ public class SecContentController {
     private final SecContentService contentService;
 
     /**
-     * 分页查询内容列表（GET /sec/content/page，需登录）<br>
+     * 分页查询内容列表（GET /sec/content/page，仅 ADMIN/SECTION_EDITOR/FULL_EDITOR，按板块授权）<br>
      * 参数：current/size 分页；sectionId 板块；status 审核状态；contentType 内容类型；title 标题模糊。
      */
     @GetMapping("/page")
@@ -58,7 +58,7 @@ public class SecContentController {
     }
 
     /**
-     * 查询内容详情（GET /sec/content/{id}，需登录）<br>
+     * 查询内容详情（GET /sec/content/{id}，仅 ADMIN/SECTION_EDITOR/FULL_EDITOR，按板块授权）<br>
      * 含正文、附件及审核记录等完整信息。
      */
     @GetMapping("/{id}")

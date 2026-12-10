@@ -82,6 +82,13 @@ public class StatServiceImpl implements StatService {
         Map<LocalDate, Long> countMap = new HashMap<>();
         for (Map<String, Object> row : visitLogMapper.selectVisitTrend(start, end)) {
             Object dateObj = row.get("visitDate");
+            if (dateObj == null) {
+                dateObj = row.get("visitdate");
+            }
+            // 历史空日期不参与趋势聚合，旧库小写别名也做兼容。
+            if (dateObj == null) {
+                continue;
+            }
             LocalDate date =
                     dateObj instanceof java.sql.Date sqlDate
                             ? sqlDate.toLocalDate()
@@ -114,6 +121,9 @@ public class StatServiceImpl implements StatService {
                 submissionMapper.selectCollectionTrend(
                         start.atStartOfDay(), end.plusDays(1).atStartOfDay())) {
             Object dayObj = row.get("day");
+            if (dayObj == null) {
+                continue;
+            }
             LocalDate date =
                     dayObj instanceof java.sql.Date sqlDate
                             ? sqlDate.toLocalDate()

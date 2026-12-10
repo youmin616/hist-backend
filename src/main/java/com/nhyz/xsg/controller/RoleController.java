@@ -30,17 +30,17 @@ public class RoleController {
 
     private final SysRoleService roleService;
 
-    /**
-     * 查询启用角色列表（GET /system/role/list，需登录）<br>
-     * 供用户编辑表单的角色下拉选择使用。
-     */
+    /** 查询启用角色列表（GET /system/role/list，仅 ADMIN）。 */
     @GetMapping("/list")
     public R<List<SysRole>> list() {
+        if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "仅超级管理员可查询角色列表");
+        }
         return R.ok(roleService.listEnabled());
     }
 
     /**
-     * 分页查询角色列表（GET /system/role/page，需登录）<br>
+     * 分页查询角色列表（GET /system/role/page，仅 ADMIN）<br>
      * 参数：current/size 分页；name 角色名模糊筛选。
      */
     @GetMapping("/page")
@@ -48,6 +48,9 @@ public class RoleController {
             @RequestParam(defaultValue = "1") long current,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String name) {
+        if (!com.nhyz.xsg.security.SecurityUtil.hasRole("ADMIN")) {
+            throw new BizException(403, "仅超级管理员可查询角色列表");
+        }
         Page<SysRole> page = roleService.pageQuery(current, size, name);
         return R.ok(PageResult.of(page));
     }

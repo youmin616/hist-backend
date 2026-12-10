@@ -96,6 +96,7 @@ public class PmOutlineDocServiceImpl extends ServiceImpl<PmOutlineDocMapper, PmO
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public Long saveNewVersion(OutlineSaveDTO dto) {
         if (dto.getProjectId() == null) {
             throw new BizException("项目ID不能为空");

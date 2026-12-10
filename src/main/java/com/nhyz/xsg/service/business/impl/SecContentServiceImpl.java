@@ -63,18 +63,28 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
             String status,
             String contentType,
             String title) {
-        // EDITOR 板块级权限隔离: 非 ADMIN/AUDITOR 且有授权列表时仅显示授权板块(空列表=不限制)
+        boolean allSections = SecurityUtil.hasRole("ADMIN") || SecurityUtil.hasRole("FULL_EDITOR");
+        if (!allSections && !SecurityUtil.hasRole("SECTION_EDITOR")) {
+            throw new BizException(403, "无板块内容查询权限");
+        }
+        // 单板块编辑员仅可查询授权板块；ADMIN/FULL_EDITOR 不受板块授权列表限制。
         List<Long> allowedSectionIds = null;
-        if (!SecurityUtil.hasRole("ADMIN")) {
+        if (!allSections) {
+            if (sectionId != null) {
+                checkSectionPermission(sectionId);
+            }
             List<String> codes = SecurityUtil.getSections();
-            if (!codes.isEmpty()) {
-                allowedSectionIds =
-                        sectionMapper.selectByCodes(codes).stream().map(SecSection::getId).toList();
-                if (allowedSectionIds.isEmpty()) {
-                    Page<ContentVO> empty = new Page<>(current, size, 0);
-                    empty.setRecords(List.of());
-                    return empty;
-                }
+            if (codes.isEmpty()) {
+                Page<ContentVO> empty = new Page<>(current, size, 0);
+                empty.setRecords(List.of());
+                return empty;
+            }
+            allowedSectionIds =
+                    sectionMapper.selectByCodes(codes).stream().map(SecSection::getId).toList();
+            if (allowedSectionIds.isEmpty()) {
+                Page<ContentVO> empty = new Page<>(current, size, 0);
+                empty.setRecords(List.of());
+                return empty;
             }
         }
         Page<SecContent> page =
@@ -114,6 +124,7 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
     @Override
     public ContentDetailVO detail(Long id) {
         SecContent content = requireContent(id);
+        checkSectionPermission(content.getSectionId());
         return toDetailVO(content);
     }
 
@@ -430,10 +441,10 @@ public class SecContentServiceImpl extends ServiceImpl<SecContentMapper, SecCont
         content.setHitWords(scan.hit() ? String.join(",", scan.hitWords()) : null);
     }
 
-    /** 板块级权限校验: EDITOR 仅可操作授权板块, 不符抛 403"无该板块操作权限" */
+    /** 板块级权限校验: ADMIN/FULL_EDITOR 不限板块, SECTION_EDITOR 须有明确授权。 */
     private void checkSectionPermission(Long sectionId) {
         SecSection section = sectionMapper.selectById(sectionId);
-        if (section != null && !SecurityUtil.canEditContent(section.getCode())) {
+        if (section != null && !SecurityUtil.hasSection(section.getCode())) {
             throw new BizException(403, "无该板块操作权限");
         }
     }
