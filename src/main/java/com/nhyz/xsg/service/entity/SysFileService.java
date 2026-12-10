@@ -20,6 +20,15 @@ public interface SysFileService extends IService<SysFile> {
     SysFile upload(MultipartFile file, String bizType);
 
     /**
+     * 登记 HTTP/HTTPS 外链附件，不下载第三方资源。
+     *
+     * @param url 外链地址
+     * @param bizType 业务类型标识
+     * @return 入库后的外链文件记录
+     */
+    SysFile registerExternal(String url, String bizType);
+
+    /**
      * 分页查询文件记录, 按 id 倒序(最新在前)
      *
      * @param current 页码, 从 1 开始

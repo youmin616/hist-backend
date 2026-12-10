@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,6 +36,17 @@ public class FileController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(required = false) String bizType) {
         SysFile sysFile = fileService.upload(file, bizType);
+        Map<String, Object> result = new HashMap<>();
+        result.put("fileId", sysFile.getId());
+        result.put("url", sysFile.getFileUrl());
+        return R.ok(result);
+    }
+
+    /** 登记案例 VR/原文等外链附件，仅保存地址，不抓取或代理第三方内容。 */
+    @PostMapping("/file/external")
+    @OpLog(value = "登记外链附件", module = "文件管理")
+    public R<Map<String, Object>> registerExternal(@RequestBody Map<String, String> body) {
+        SysFile sysFile = fileService.registerExternal(body.get("url"), body.get("bizType"));
         Map<String, Object> result = new HashMap<>();
         result.put("fileId", sysFile.getId());
         result.put("url", sysFile.getFileUrl());

@@ -74,6 +74,47 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile>
     }
 
     @Override
+    public SysFile registerExternal(String url, String bizType) {
+        java.net.URI uri;
+        try {
+            uri = java.net.URI.create(url == null ? "" : url.trim());
+        } catch (IllegalArgumentException e) {
+            throw new BizException("外链地址格式不正确");
+        }
+        String scheme =
+                uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("http", "https").contains(scheme) || uri.getHost() == null) {
+            throw new BizException("仅支持有效的 HTTP/HTTPS 外链");
+        }
+        String path = uri.getPath();
+        String fileName =
+                path != null && path.contains("/")
+                        ? path.substring(path.lastIndexOf('/') + 1)
+                        : path;
+        if (fileName == null || fileName.isBlank()) {
+            fileName = "external-link";
+        }
+        String lowerName = fileName.toLowerCase(java.util.Locale.ROOT);
+        String contentType =
+                lowerName.matches(".*\\.(png|jpg|jpeg|gif|webp|bmp|svg)")
+                        ? "image/*"
+                        : lowerName.matches(".*\\.(mp4|webm|mov|m4v|ogg)")
+                                ? "video/*"
+                                : lowerName.endsWith(".pdf") ? "application/pdf" : "text/html";
+
+        SysFile sysFile = new SysFile();
+        sysFile.setOriginalName(fileName);
+        sysFile.setFileName(fileName);
+        sysFile.setFileUrl(uri.toString());
+        sysFile.setContentType(contentType);
+        sysFile.setBizType(bizType);
+        sysFile.setUploaderId(SecurityUtil.getUserId());
+        sysFile.setCloudStatus("LOCAL");
+        save(sysFile);
+        return sysFile;
+    }
+
+    @Override
     public Page<SysFile> pageQuery(long current, long size) {
         return baseMapper.selectPageOrderByIdDesc(new Page<>(current, size));
     }

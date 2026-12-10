@@ -29,6 +29,15 @@ public class LibMaterial {
     /** 描述（description） */
     private String description;
 
+    /** 案例版式（layout_style） */
+    private String layoutStyle;
+
+    /** 案例结构说明（structure_desc） */
+    private String structureDesc;
+
+    /** 案例亮点（highlights） */
+    private String highlights;
+
     /** 文件ID(sys_file)；编辑时显式传 null 表示移除附件（file_id） */
     @com.baomidou.mybatisplus.annotation.TableField(
             updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)

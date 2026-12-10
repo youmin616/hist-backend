@@ -31,6 +31,7 @@ public class OpenPortalController {
 
     private final PortalSettingService settingService;
     private final com.nhyz.xsg.service.business.PortalPageService portalPageService;
+    private final com.nhyz.xsg.service.entity.LibMaterialService materialService;
 
     /**
      * 门户公开配置（GET /open/portal/config，免登录）<br>
@@ -63,6 +64,20 @@ public class OpenPortalController {
         Page<LibMaterialVO> page =
                 settingService.publicMaterialPage(current, size, category, title);
         return R.ok(PageResult.of(page));
+    }
+
+    /**
+     * 公开资料详情（GET /open/material/{id}，免登录）<br>
+     * 仅启用资料可访问，完整返回描述、案例字段与媒体地址，不公开内部状态。
+     */
+    @GetMapping("/material/{id}")
+    public R<LibMaterialVO> materialDetail(@PathVariable Long id) {
+        LibMaterialVO detail = materialService.detail(id);
+        if (!"ENABLED".equals(detail.getStatus())) {
+            throw new com.nhyz.xsg.exception.BizException("资料不存在或未启用");
+        }
+        detail.setStatus(null);
+        return R.ok(detail);
     }
 
     /**

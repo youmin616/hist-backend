@@ -20,6 +20,15 @@ public class LibMaterialVO {
     /** 描述（description） */
     private String description;
 
+    /** 案例版式（layout_style） */
+    private String layoutStyle;
+
+    /** 案例结构说明（structure_desc） */
+    private String structureDesc;
+
+    /** 案例亮点（highlights） */
+    private String highlights;
+
     /** 文件ID（file_id） */
     private Long fileId;
 
@@ -47,7 +56,9 @@ public class LibMaterialVO {
     /** 来源类型(AI采集/人工上传/征集)（source_type） */
     private String sourceType;
 
-    /** 状态（status） */
+    /** 状态（status；公开详情置空后不序列化） */
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private String status;
 
     /** 创建时间（create_time） */

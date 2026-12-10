@@ -156,7 +156,15 @@ public class PortalSettingServiceImpl extends ServiceImpl<PortalSettingMapper, P
             long current, long size, String category, String title) {
         Page<LibMaterial> page =
                 libMaterialMapper.selectPageByCondition(
-                        new Page<>(current, size), category, title, null, null, null);
+                        new Page<>(current, size),
+                        category,
+                        title,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null);
         List<LibMaterial> records = page.getRecords();
         List<Long> fileIds =
                 records.stream()

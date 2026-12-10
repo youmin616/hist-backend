@@ -47,7 +47,10 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
             String title,
             String year,
             String sourceType,
-            String anniversaryType) {
+            String anniversaryType,
+            String source,
+            String layoutStyle,
+            String highlights) {
         Page<LibMaterial> page =
                 baseMapper.selectPageByCondition(
                         new Page<>(current, size),
@@ -55,7 +58,10 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
                         title,
                         year,
                         sourceType,
-                        anniversaryType);
+                        anniversaryType,
+                        source,
+                        layoutStyle,
+                        highlights);
 
         List<LibMaterial> records = page.getRecords();
         // 批量查文件记录再按 id 建索引回填 URL, 避免 N+1
@@ -88,6 +94,24 @@ public class LibMaterialServiceImpl extends ServiceImpl<LibMaterialMapper, LibMa
                                 })
                         .toList());
         return voPage;
+    }
+
+    @Override
+    public LibMaterialVO detail(Long id) {
+        LibMaterial material = baseMapper.selectById(id);
+        if (material == null) {
+            throw new BizException("资料不存在");
+        }
+        LibMaterialVO vo = new LibMaterialVO();
+        BeanUtils.copyProperties(material, vo);
+        if (material.getFileId() != null) {
+            SysFile file = sysFileMapper.selectById(material.getFileId());
+            if (file != null) {
+                vo.setFileUrl(file.getFileUrl());
+                vo.setCloudStatus(file.getCloudStatus());
+            }
+        }
+        return vo;
     }
 
     @Override

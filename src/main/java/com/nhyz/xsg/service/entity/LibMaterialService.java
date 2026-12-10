@@ -21,6 +21,9 @@ public interface LibMaterialService extends IService<LibMaterial> {
      * @param year 年份精确匹配, 可空
      * @param sourceType 来源类型精确匹配(人工上传/AI采集), 可空
      * @param anniversaryType 校庆资料类型，可空
+     * @param source 来源/学校模糊匹配，可空
+     * @param layoutStyle 案例版式模糊匹配，可空
+     * @param highlights 案例亮点模糊匹配，可空
      * @return 资料 VO 分页结果, 按 id 倒序
      */
     Page<LibMaterialVO> pageQuery(
@@ -30,7 +33,19 @@ public interface LibMaterialService extends IService<LibMaterial> {
             String title,
             String year,
             String sourceType,
-            String anniversaryType);
+            String anniversaryType,
+            String source,
+            String layoutStyle,
+            String highlights);
+
+    /**
+     * 查询资料完整详情并回填附件 URL 与云镜像状态。
+     *
+     * @param id 资料ID
+     * @return 含案例字段与附件信息的完整资料 VO
+     * @throws com.nhyz.xsg.exception.BizException 资料不存在时抛出
+     */
+    LibMaterialVO detail(Long id);
 
     /**
      * 按分类统计资料数量, 按数量倒序

@@ -21,6 +21,15 @@
         <if test="anniversaryType != null and anniversaryType.trim() != ''">
             AND anniversary_type = #{anniversaryType}
         </if>
+        <if test="source != null and source.trim() != ''">
+            AND source LIKE CONCAT('%', #{source}, '%')
+        </if>
+        <if test="layoutStyle != null and layoutStyle.trim() != ''">
+            AND layout_style LIKE CONCAT('%', #{layoutStyle}, '%')
+        </if>
+        <if test="highlights != null and highlights.trim() != ''">
+            AND highlights LIKE CONCAT('%', #{highlights}, '%')
+        </if>
         ORDER BY id DESC
     </select>
 

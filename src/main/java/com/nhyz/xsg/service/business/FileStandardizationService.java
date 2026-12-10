@@ -52,6 +52,9 @@ public class FileStandardizationService {
             return;
         }
         SysFile file = requireFile(fileId);
+        if (isExternal(file)) {
+            return;
+        }
         String extension = extension(file.getFileName());
         if ("图片".equals(category) && !IMAGE_EXTENSIONS.contains(extension)) {
             throw new BizException("图片资料仅支持 JPG、PNG、BMP、GIF、TIFF，保存时将统一转换为 JPG");
@@ -87,6 +90,10 @@ public class FileStandardizationService {
         }
         validate(fileId, category);
         SysFile file = requireFile(fileId);
+        // 外链只保留真实地址，不下载、改名或写入本地存储。
+        if (isExternal(file)) {
+            return file;
+        }
         Path source = Path.of(file.getFilePath());
         if (!Files.isRegularFile(source)) {
             throw new BizException("附件实体文件不存在，无法标准化入库");
@@ -201,6 +208,13 @@ public class FileStandardizationService {
             throw new BizException("附件记录不存在");
         }
         return file;
+    }
+
+    private boolean isExternal(SysFile file) {
+        String url = file.getFileUrl();
+        return !StringUtils.hasText(file.getFilePath())
+                && url != null
+                && (url.startsWith("http://") || url.startsWith("https://"));
     }
 
     private String extension(String name) {

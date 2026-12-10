@@ -35,7 +35,7 @@ public class LibMaterialController {
 
     /**
      * 分页查询资料（GET /lib/material/page，需登录）<br>
-     * 参数：current/size 分页；category 分类、title 标题模糊、year 年份、sourceType 来源类型可选过滤。
+     * 参数：current/size 分页；分类、标题、年份、来源类型、学校、版式和亮点可选过滤。
      */
     @GetMapping("/page")
     public R<PageResult<LibMaterialVO>> page(
@@ -45,10 +45,22 @@ public class LibMaterialController {
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String year,
             @RequestParam(required = false) String sourceType,
-            @RequestParam(required = false) String anniversaryType) {
+            @RequestParam(required = false) String anniversaryType,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String layoutStyle,
+            @RequestParam(required = false) String highlights) {
         Page<LibMaterialVO> page =
                 materialService.pageQuery(
-                        current, size, category, title, year, sourceType, anniversaryType);
+                        current,
+                        size,
+                        category,
+                        title,
+                        year,
+                        sourceType,
+                        anniversaryType,
+                        source,
+                        layoutStyle,
+                        highlights);
         return R.ok(PageResult.of(page));
     }
 

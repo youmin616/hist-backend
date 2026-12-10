@@ -62,4 +62,22 @@ class FileStandardizationServiceTest {
         assertEquals(64, result.getFileHash().length());
         verify(mapper, atLeastOnce()).updateById(file);
     }
+
+    @Test
+    void externalMediaKeepsOriginalUrlWithoutLocalStandardization() {
+        SysFile file = new SysFile();
+        file.setId(2L);
+        file.setFileName("index.html");
+        file.setFileUrl("https://example.edu/vr/index.html");
+        SysFileMapper mapper = mock(SysFileMapper.class);
+        when(mapper.selectById(2L)).thenReturn(file);
+        FileStandardizationService service =
+                new FileStandardizationService(mapper, mock(CloudStorageService.class));
+
+        SysFile result = service.standardize(2L, "案例", null, 10L);
+
+        assertSame(file, result);
+        assertEquals("https://example.edu/vr/index.html", result.getFileUrl());
+        verify(mapper, never()).updateById(any(SysFile.class));
+    }
 }

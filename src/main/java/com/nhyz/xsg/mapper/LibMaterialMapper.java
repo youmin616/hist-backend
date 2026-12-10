@@ -19,7 +19,10 @@ public interface LibMaterialMapper extends BaseMapper<LibMaterial> {
             @Param("title") String title,
             @Param("year") String year,
             @Param("sourceType") String sourceType,
-            @Param("anniversaryType") String anniversaryType);
+            @Param("anniversaryType") String anniversaryType,
+            @Param("source") String source,
+            @Param("layoutStyle") String layoutStyle,
+            @Param("highlights") String highlights);
 
     List<LibMaterial> selectByKeyword(@Param("keyword") String keyword, @Param("limit") int limit);
 
