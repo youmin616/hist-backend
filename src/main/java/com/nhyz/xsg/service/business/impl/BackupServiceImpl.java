@@ -37,7 +37,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 本地 ZIP 备份实现：pg_dump SQL、uploads 实体文件、manifest 与 SHA256 清单一并打包。 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
+ * 本地 ZIP 备份实现：优先 pg_dump，不可用时自动切换 JDBC COPY；SQL、uploads、manifest 与 SHA256 清单一并打包。
+ * 日/月/手动共用此流程；云镜像失败不会改变已经成功的本地备份状态。
  */
 @Slf4j
 @Service
@@ -47,6 +48,7 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
 
     private final CloudStorageService cloudStorageService;
     private final ObjectMapper objectMapper;
+    private final JdbcBackupExporter jdbcBackupExporter;
 
     @Value("${xsg.backup.dir}")
     private String backupDir;
@@ -90,8 +92,8 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             String dbName = parseDbName(datasourceUrl);
             sqlFile = Files.createTempFile(dir, ".pgdump-", ".sql");
             processLog = Files.createTempFile(dir, ".pgdump-", ".log");
-            runPgDump(sqlFile, processLog, dbName);
-            BackupStats stats = writeBackupZip(target, sqlFile, dbName, type, now);
+            String backupEngine = exportDatabase(sqlFile, processLog, dbName);
+            BackupStats stats = writeBackupZip(target, sqlFile, dbName, type, now, backupEngine);
 
             record.setStatus(BackupRecord.STATUS_SUCCESS);
             record.setFileSize(Files.size(target));
@@ -106,7 +108,9 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             record.setCloudKey(cloudResult.key());
             record.setMessage(
                     limit(
-                            "本地备份成功（SQL + uploads 文件 "
+                            "本地备份成功（"
+                                    + backupEngine
+                                    + "；SQL + uploads 文件 "
                                     + stats.fileCount
                                     + " 个）；"
                                     + cloudResult.message()));
@@ -131,6 +135,22 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
                 record.getCloudStatus(),
                 record.getFileName());
         return record;
+    }
+
+    /** 仅在操作系统缺少客户端时切换 JDBC；认证失败、版本不兼容、超时等真实 pg_dump 错误仍原样失败。 */
+    private String exportDatabase(Path sqlFile, Path processLog, String dbName) throws Exception {
+        try {
+            runPgDump(sqlFile, processLog, dbName);
+            return "PG_DUMP";
+        } catch (PgDumpUnavailableException e) {
+            log.warn("pg_dump 不可用，自动切换 JDBC 备份: {}", e.getMessage());
+            Files.writeString(processLog, e.getMessage(), StandardCharsets.UTF_8);
+            jdbcBackupExporter.export(sqlFile);
+            if (!Files.isRegularFile(sqlFile) || Files.size(sqlFile) == 0) {
+                throw new BizException("JDBC 备份未生成有效 SQL 文件");
+            }
+            return "JDBC_FALLBACK";
+        }
     }
 
     /** pg_dump 导出纯 SQL，错误输出重定向到临时日志以避免进程管道阻塞。 优先使用显式配置，其次探测常见安装目录，最后交给操作系统 PATH 查找。 */
@@ -162,7 +182,8 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         try {
             process = builder.start();
         } catch (IOException e) {
-            throw new BizException(pgDumpNotFoundMessage(executable) + "；系统错误: " + e.getMessage());
+            throw new PgDumpUnavailableException(
+                    pgDumpNotFoundMessage(executable) + "；系统错误: " + e.getMessage());
         }
         boolean finished = process.waitFor(120, TimeUnit.SECONDS);
         if (!finished) {
@@ -183,11 +204,11 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         }
     }
 
-    /** 解析备份客户端位置；显式路径写错时立即给出配置错误，不再留下晦涩的进程异常。 */
+    /** 解析备份客户端位置；显式路径无效时标记为客户端不可用，由上层决定是否使用 JDBC。 */
     private String resolvePgDump() {
         String configured = pgDump == null ? "" : pgDump.trim();
         if (configured.isEmpty()) {
-            throw new BizException(pgDumpNotFoundMessage("未配置"));
+            throw new PgDumpUnavailableException(pgDumpNotFoundMessage("未配置"));
         }
         boolean explicitPath =
                 Path.of(configured).isAbsolute()
@@ -198,7 +219,8 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             if (Files.isRegularFile(path) && Files.isExecutable(path)) {
                 return path.toAbsolutePath().toString();
             }
-            throw new BizException("xsg.backup.pg-dump 配置无效，文件不存在或不可执行: " + configured);
+            throw new PgDumpUnavailableException(
+                    "xsg.backup.pg-dump 配置无效，文件不存在或不可执行: " + configured);
         }
         List<String> candidates =
                 List.of(
@@ -213,19 +235,31 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
                 return path.toString();
             }
         }
-        // 保留 PATH 查找能力；若操作系统也找不到，start() 的异常会转换为部署指引。
+        // 保留 PATH 查找能力；操作系统找不到时由上层自动使用 JDBC。
         return configured;
     }
 
     private String pgDumpNotFoundMessage(String executable) {
         return "服务器无法执行 pg_dump（"
                 + executable
-                + "）。请安装与数据库服务端相同大版本的 PostgreSQL 客户端，"
+                + "），将自动使用 JDBC 备份。也可安装与数据库服务端相同大版本的 PostgreSQL 客户端，"
                 + "并将 xsg.backup.pg-dump 配置为 pg_dump 可执行文件的绝对路径";
     }
 
+    /** 仅表示本机没有可用客户端，不能与 pg_dump 已启动后的执行错误混为一谈。 */
+    private static class PgDumpUnavailableException extends BizException {
+        private PgDumpUnavailableException(String message) {
+            super(message);
+        }
+    }
+
     private BackupStats writeBackupZip(
-            Path target, Path sqlFile, String dbName, String type, LocalDateTime createdAt)
+            Path target,
+            Path sqlFile,
+            String dbName,
+            String type,
+            LocalDateTime createdAt,
+            String backupEngine)
             throws IOException {
         BackupStats stats = new BackupStats();
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(target))) {
@@ -260,6 +294,7 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
             manifest.put("backupType", type);
             manifest.put("createdAt", createdAt.toString());
             manifest.put("databaseName", dbName);
+            manifest.put("databaseEngine", backupEngine);
             manifest.put("databaseSqlEntry", sql.entryName);
             manifest.put("databaseSqlBytes", sql.size);
             manifest.put("uploadsEntry", "uploads/");

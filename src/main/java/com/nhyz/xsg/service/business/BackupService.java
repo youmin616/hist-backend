@@ -6,7 +6,7 @@ import com.nhyz.xsg.entity.po.BackupRecord;
 import java.io.File;
 import java.util.List;
 
-/** 备份服务接口：pg_dump SQL 与 uploads 实体文件组成 ZIP，并记录可选云镜像状态 */
+/** 备份服务接口：优先 pg_dump，缺失时通过 JDBC 导出 SQL，与 uploads 组成 ZIP 并记录可选云镜像状态 */
 public interface BackupService extends IService<BackupRecord> {
 
     /**

@@ -24,7 +24,7 @@ xsg:
   backup:
     # 数据库备份文件存放目录
     dir: ./backups
-    # 默认探测常见安装目录并支持 PATH；也可配置为 pg_dump 的绝对路径
+    # 优先使用 pg_dump；服务器未安装客户端时自动通过 JDBC 导出，无需额外安装
     pg-dump: pg_dump
     # 每日全量备份 cron（Spring 六字段：秒 分 时 日 月 周），每天凌晨 03:20 触发
     daily-cron: "0 20 3 * * ?"
