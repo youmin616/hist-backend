@@ -133,12 +133,13 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         return record;
     }
 
-    /** pg_dump 导出纯 SQL，错误输出重定向到临时日志以避免进程管道阻塞。 */
+    /** pg_dump 导出纯 SQL，错误输出重定向到临时日志以避免进程管道阻塞。 优先使用显式配置，其次探测常见安装目录，最后交给操作系统 PATH 查找。 */
     private void runPgDump(Path sqlFile, Path processLog, String dbName) throws Exception {
         HostPort hostPort = parseHostPort(datasourceUrl);
+        String executable = resolvePgDump();
         List<String> command =
                 List.of(
-                        pgDump,
+                        executable,
                         "-h",
                         hostPort.host(),
                         "-p",
@@ -157,7 +158,12 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
                         .redirectOutput(ProcessBuilder.Redirect.to(processLog.toFile()));
         // 通过环境变量传密码，避免出现在进程参数中
         builder.environment().put("PGPASSWORD", password == null ? "" : password);
-        Process process = builder.start();
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException e) {
+            throw new BizException(pgDumpNotFoundMessage(executable) + "；系统错误: " + e.getMessage());
+        }
         boolean finished = process.waitFor(120, TimeUnit.SECONDS);
         if (!finished) {
             process.destroyForcibly();
@@ -175,6 +181,47 @@ public class BackupServiceImpl extends ServiceImpl<BackupRecordMapper, BackupRec
         if (!Files.isRegularFile(sqlFile) || Files.size(sqlFile) == 0) {
             throw new BizException("pg_dump 未生成有效 SQL 文件, " + summarize(processMessage));
         }
+    }
+
+    /** 解析备份客户端位置；显式路径写错时立即给出配置错误，不再留下晦涩的进程异常。 */
+    private String resolvePgDump() {
+        String configured = pgDump == null ? "" : pgDump.trim();
+        if (configured.isEmpty()) {
+            throw new BizException(pgDumpNotFoundMessage("未配置"));
+        }
+        boolean explicitPath =
+                Path.of(configured).isAbsolute()
+                        || configured.contains("/")
+                        || configured.contains("\\");
+        if (explicitPath) {
+            Path path = Path.of(configured);
+            if (Files.isRegularFile(path) && Files.isExecutable(path)) {
+                return path.toAbsolutePath().toString();
+            }
+            throw new BizException("xsg.backup.pg-dump 配置无效，文件不存在或不可执行: " + configured);
+        }
+        List<String> candidates =
+                List.of(
+                        "/usr/bin/pg_dump",
+                        "/usr/pgsql-16/bin/pg_dump",
+                        "/usr/lib/postgresql/16/bin/pg_dump",
+                        "/usr/local/bin/pg_dump",
+                        "C:\\Program Files\\PostgreSQL\\16\\bin\\pg_dump.exe");
+        for (String candidate : candidates) {
+            Path path = Path.of(candidate);
+            if (Files.isRegularFile(path) && Files.isExecutable(path)) {
+                return path.toString();
+            }
+        }
+        // 保留 PATH 查找能力；若操作系统也找不到，start() 的异常会转换为部署指引。
+        return configured;
+    }
+
+    private String pgDumpNotFoundMessage(String executable) {
+        return "服务器无法执行 pg_dump（"
+                + executable
+                + "）。请安装与数据库服务端相同大版本的 PostgreSQL 客户端，"
+                + "并将 xsg.backup.pg-dump 配置为 pg_dump 可执行文件的绝对路径";
     }
 
     private BackupStats writeBackupZip(
